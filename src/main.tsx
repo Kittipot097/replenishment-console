@@ -1,0 +1,20 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+async function enableMocking() {
+  // dynamic import ทำให้โค้ด mock แยกเป็น chunk ของตัวเอง ไม่ปนกับโค้ดแอป
+  // VITE_ENABLE_MOCKS=true ใช้ตอน build ไป preview deploy ที่ยังไม่มี backend จริง
+  if (!import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCKS !== 'true') return
+  const { worker } = await import('./mocks/browser')
+  await worker.start({ onUnhandledFrame: 'bypass' })
+}
+
+enableMocking().then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

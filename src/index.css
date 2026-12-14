@@ -1,0 +1,102 @@
+/* สไตล์ชั่วคราวของสัปดาห์ 0 · จะถูกแทนด้วย UI library (MUI หรือ Ant Design) ในสัปดาห์ 1–2 */
+:root {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Noto Sans Thai',
+    sans-serif;
+  color: #1d1b22;
+  background: #fafafa;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.muted {
+  color: #6b6375;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid #e5e4e7;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid #c9c6cf;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  background: #1d1b22;
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 4px 6px;
+  width: auto;
+}
+
+.result {
+  background: #fff;
+  border: 1px solid #e5e4e7;
+  border-radius: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+}
+
+.result pre {
+  max-height: 360px;
+  overflow: auto;
+  font-size: 12px;
+}
+
+code.ok {
+  color: #116329;
+}
+
+code.err {
+  color: #b3261e;
+}

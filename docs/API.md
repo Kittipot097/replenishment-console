@@ -1,0 +1,92 @@
+# Mock API contract (MSW)
+
+ทุก endpoint อยู่ใต้ `/api` ตอบเป็น JSON และต้องมี header `Authorization: Bearer <token>` (ยกเว้น `/api/auth/*`)
+
+## รูปแบบทั่วไป
+
+**รายการแบบแบ่งหน้า**
+
+```
+GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=...
+```
+
+```json
+{ "items": [ ... ], "page": 1, "pageSize": 50, "total": 20000 }
+```
+
+**Error**
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "อ่านเข้าใจได้",
+    "fields": { "maxStock": "ต้องมากกว่า reorderPoint" },
+    "requestId": "req_abc123"
+  }
+}
+```
+
+| status    | code                       | เมื่อไร                                      |
+| --------- | -------------------------- | ------------------------------------------ |
+| 400       | `VALIDATION_FAILED`        | ข้อมูลไม่ผ่านกฎใน DOMAIN.md                    |
+| 401       | `UNAUTHENTICATED`          | ไม่มี token หรือ token ใช้ไม่ได้ → ให้ไปหน้า login |
+| 401       | `TOKEN_EXPIRED`            | token หมดอายุ (ใช้ฝึก refresh)                |
+| 403       | `FORBIDDEN`                | บทบาทไม่มีสิทธิ์                                |
+| 404       | `NOT_FOUND`                |                                            |
+| 409       | `VERSION_CONFLICT`         | `version` ไม่ตรง เพราะมีคนแก้ก่อนแล้ว           |
+| 409       | `INVALID_TRANSITION`       | สถานะปัจจุบันไม่อนุญาต เช่น มีคนอนุมัติไปก่อนแล้ว      |
+| 429       | `RATE_LIMITED`             | มี header `Retry-After`                     |
+| 500 / 503 | `INTERNAL` / `UNAVAILABLE` | error แบบสุ่มไว้ฝึก retry                      |
+
+ทุก response มี header `x-request-id` ตรงกับ `error.requestId` (ใช้แสดงใน UI ตอน error และใช้ไล่ปัญหา)
+
+**สวิตช์สำหรับฝึก** (อ่านจาก `localStorage` ตอน handler ทำงาน)
+
+- `mock.latency` = `"0" | "random" | "slow"`
+- `mock.errorRate` = `0`–`1`
+- `mock.tokenTtlSec` = จำนวนวินาทีก่อน token หมดอายุ
+
+## Endpoints
+
+### Auth
+
+| method | path                | หมายเหตุ                                                                                                                                |
+| ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/auth/login`   | body `{ "username": "planner" }` → `{ accessToken, refreshToken, user: { id, name, role } }` (ชื่อผู้ใช้กำหนดบทบาท ไม่มีรหัสผ่าน เพราะเป็น mock) |
+| POST   | `/api/auth/refresh` | `{ refreshToken }` → token ใหม่                                                                                                         |
+| GET    | `/api/me`           | ผู้ใช้ปัจจุบัน + permissions                                                                                                                 |
+
+### Proposals
+
+| method | path                          | หมายเหตุ                                                                                                                            |
+| ------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/proposals`              | filter: `status`, `locationId`, `category`, `search` (sku/name)                                                                    |
+| GET    | `/api/proposals/:id`          | รายละเอียด + ประวัติ forecast 30 วัน                                                                                                   |
+| PATCH  | `/api/proposals/:id`          | `{ finalQty, reason, version }` (planner)                                                                                          |
+| POST   | `/api/proposals/:id/submit`   | planner                                                                                                                            |
+| POST   | `/api/proposals/:id/approve`  | approver                                                                                                                           |
+| POST   | `/api/proposals/:id/reject`   | approver · body `{ reason }`                                                                                                       |
+| POST   | `/api/proposals/bulk-approve` | `{ ids: string[] }` → `{ succeeded: [], failed: [{ id, error }] }` (id ที่ลงท้ายด้วย `7` ล้มด้วย `LOCKED` เสมอ ไว้ฝึกแสดงผลแบบสำเร็จบางส่วน) |
+
+### Parameters
+
+| method | path                               | หมายเหตุ                                     |
+| ------ | ---------------------------------- | ------------------------------------------- |
+| GET    | `/api/parameters`                  | filter: `locationId`, `sku`, `missing=true` |
+| PUT    | `/api/parameters/:sku/:locationId` | ต้องส่ง `version` · ได้ 409 เมื่อชนกัน            |
+
+### Exceptions
+
+| method | path                              | หมายเหตุ                                                              |
+| ------ | --------------------------------- | -------------------------------------------------------------------- |
+| GET    | `/api/exceptions`                 | ใช้แบบแบ่งหน้า หรือ `?all=true` (ส่งทั้ง 50,000 รายการ ใช้ฝึก virtualization) |
+| POST   | `/api/exceptions/:id/acknowledge` |                                                                      |
+| POST   | `/api/exceptions/:id/resolve`     |                                                                      |
+
+### Dashboard
+
+| method | path                                                                       | หมายเหตุ                                                                        |
+| ------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| GET    | `/api/dashboard/summary`                                                   | จำนวน proposal แยกตามสถานะ, exception แยกตาม type/severity                     |
+| GET    | `/api/dashboard/forecast?sku=&locationId=&from=&to=&granularity=day\|week` | `[{ date, forecast, actual \| null, onHand }]` · ให้มีบางวันที่ `actual` เป็น `null` |
