@@ -1,5 +1,5 @@
 import { Alert, AlertTitle, Button, Stack, Typography } from '@mui/material'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { isApiError } from '../api/client'
 import { describeError } from './describeError'
 
@@ -8,16 +8,33 @@ interface Props {
   onRetry?: () => void
   /** แสดงแบบแถบเล็ก ใช้ตอนที่ยังมีข้อมูลเก่าแสดงอยู่ แต่รีเฟรชล้มเหลว */
   compact?: boolean
+  /** แทนหัวข้อจาก describeError เมื่อบริบทบอกได้ชัดกว่า เช่น "อนุมัติ PRP-1 ไม่สำเร็จ" */
+  title?: string
+  /** แสดงปุ่ม "ปิด" (MUI Alert ซ่อนปุ่มปิดของตัวเองเมื่อมี action จึงทำปุ่มเอง) */
+  onClose?: () => void
+  /** ข้อความเพิ่มเติมใต้รายละเอียด */
+  children?: ReactNode
 }
 
-export function ErrorState({ error, onRetry, compact = false }: Props) {
-  const { title, detail, retryable } = describeError(error)
+export function ErrorState({ error, onRetry, compact = false, title: titleOverride, onClose, children }: Props) {
+  const described = describeError(error)
+  const { detail, retryable } = described
+  const title = titleOverride ?? described.title
   const requestId = isApiError(error) ? error.requestId : null
   const action =
-    onRetry && retryable ? (
-      <Button color="inherit" size="small" onClick={onRetry}>
-        ลองใหม่
-      </Button>
+    (onRetry && retryable) || onClose ? (
+      <Stack direction="row" spacing={0.5}>
+        {onRetry && retryable && (
+          <Button color="inherit" size="small" onClick={onRetry}>
+            ลองใหม่
+          </Button>
+        )}
+        {onClose && (
+          <Button color="inherit" size="small" onClick={onClose}>
+            ปิด
+          </Button>
+        )}
+      </Stack>
     ) : undefined
 
   return (
@@ -25,6 +42,7 @@ export function ErrorState({ error, onRetry, compact = false }: Props) {
       <AlertTitle>{title}</AlertTitle>
       <Stack spacing={0.5}>
         <span>{detail}</span>
+        {children}
         {/* requestId ให้ผู้ใช้ส่งต่อให้ทีม support ได้ และใช้ค้นหา log ฝั่ง server (INTERVIEW ข้อ 22)
             หลัง retry หลายครั้ง ค่านี้คือ id ของ request "ครั้งสุดท้าย" ที่ล้ม */}
         {requestId && <RequestId id={requestId} />}

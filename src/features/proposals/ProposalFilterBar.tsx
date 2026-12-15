@@ -10,15 +10,9 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { locationListQuery } from '../../api/locations'
 import { SearchBox } from '../../components/SearchBox'
+import { STATUS_LABEL } from '../../components/statusLabel'
 import type { ProposalStatus } from '../../domain/types'
 import { hasActiveFilters, PROPOSAL_STATUSES, type ProposalSearch } from './search'
-
-const STATUS_LABEL: Record<ProposalStatus, string> = {
-  DRAFT: 'ร่าง',
-  PENDING_APPROVAL: 'รออนุมัติ',
-  APPROVED: 'อนุมัติแล้ว',
-  REJECTED: 'ถูกปฏิเสธ',
-}
 
 interface Props {
   value: ProposalSearch

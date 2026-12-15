@@ -9,10 +9,14 @@ import { proposalKeys } from '../../api/queryKeys'
 import { FORCED_ERRORS } from '../../mocks/config'
 
 const KEY = 'mock.forceError'
+const RATE_KEY = 'mock.errorRate'
+// วัน 5: เปิด 0.5 แล้วกดอนุมัติหลายๆ แถว จะเห็นบางแถวย้อนกลับ (mutation ไม่ retry) · GET ยัง retry จึงไม่ค่อยเห็น error ของตาราง
+const RATES = ['0', '0.5', '1']
 
 export function ErrorLab() {
   const queryClient = useQueryClient()
   const [forced, setForced] = useState(() => localStorage.getItem(KEY) ?? '')
+  const [rate, setRate] = useState(() => localStorage.getItem(RATE_KEY) ?? '0')
 
   return (
     <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }} aria-label="Error lab">
@@ -38,6 +42,23 @@ export function ErrorLab() {
           {FORCED_ERRORS.map((e) => (
             <MenuItem key={e} value={e}>
               {e}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          size="small"
+          label="mock.errorRate (สุ่ม)"
+          value={rate}
+          onChange={(e) => {
+            setRate(e.target.value)
+            localStorage.setItem(RATE_KEY, e.target.value)
+          }}
+          sx={{ minWidth: 150 }}
+        >
+          {RATES.map((r) => (
+            <MenuItem key={r} value={r}>
+              {r === '0' ? '0 (ปิด)' : r}
             </MenuItem>
           ))}
         </TextField>

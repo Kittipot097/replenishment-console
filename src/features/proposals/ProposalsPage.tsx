@@ -3,9 +3,11 @@
 // วัน 2: page / pageSize / ฟิลเตอร์อยู่ใน URL (URL คือ state เพียงที่เดียว ไม่มี useState ซ้ำ) + keepPreviousData
 // วัน 3: ค้นหาระหว่างพิมพ์ (debounce) · ไม่มีโค้ดกัน race condition ในไฟล์นี้เลย เพราะ query key + signal จัดการให้ (ดู docs/notes/week1-day3.md)
 // วัน 4: โหลดไม่ได้เลย → throwOnError ส่งไปให้ QueryBoundary ที่ครอบเฉพาะส่วนผลลัพธ์ · ฟิลเตอร์และเมนูยังใช้ได้
+// วัน 5: ปุ่มอนุมัติ / ปฏิเสธแบบ optimistic (logic อยู่ใน useProposalDecision.ts)
 
 import {
   Box,
+  CircularProgress,
   LinearProgress,
   Paper,
   Skeleton,
@@ -29,11 +31,16 @@ import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import { StatusChip } from '../../components/StatusChip'
+import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal, Paginated } from '../../domain/types'
+import { useCan } from '../session/session'
+import { DecisionFailureSnackbar } from './DecisionFailureSnackbar'
 import { ErrorLab } from './ErrorLab'
 import { ProposalFilterBar } from './ProposalFilterBar'
 import { QueryLab } from './QueryLab'
+import { RejectDialog } from './RejectDialog'
 import { hasActiveFilters, PAGE_SIZES, toProposalFilters, type ProposalSearch } from './search'
+import { useProposalDecision } from './useProposalDecision'
 
 // getRouteApi: ใช้ hook ของ route '/proposals' แบบ type-safe โดยไม่ต้อง import ไฟล์ route (ไม่เกิด import วน)
 const routeApi = getRouteApi('/proposals')
@@ -56,6 +63,21 @@ export function ProposalsPage() {
   // search: {} → ทุกค่ากลับเป็นค่าเริ่มต้น (stripSearchParams จะเอาออกจาก URL ให้)
   const resetFilters = () => void navigate({ search: {} })
 
+  // อยู่นอก QueryBoundary: ถ้าส่วนผลลัพธ์ถูก boundary แทนที่ ข้อความแจ้งว่าอนุมัติไม่สำเร็จยังไม่หาย
+  const decision = useProposalDecision()
+  const canApprove = useCan('proposal:approve')
+  const canReject = useCan('proposal:reject')
+  const [rejectingId, setRejectingId] = useState<string | null>(null)
+  const actions: RowActions | null =
+    canApprove || canReject
+      ? {
+          canApprove,
+          canReject,
+          onApprove: (id) => decision.decide({ id, action: 'approve' }),
+          onReject: setRejectingId,
+        }
+      : null
+
   return (
     <Stack spacing={2}>
       <Typography variant="h5" component="h1">
@@ -76,10 +98,34 @@ export function ProposalsPage() {
           onPageChange={(page) => updateSearch({ page })}
           onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
           onResetFilters={resetFilters}
+          actions={actions}
+          pendingIds={decision.pendingIds}
         />
       </QueryBoundary>
+
+      <RejectDialog
+        proposalId={rejectingId}
+        onCancel={() => setRejectingId(null)}
+        onConfirm={(reason) => {
+          if (rejectingId) decision.decide({ id: rejectingId, action: 'reject', reason })
+          setRejectingId(null)
+        }}
+      />
+      <DecisionFailureSnackbar
+        failures={decision.failures}
+        onRetry={decision.decide}
+        onClose={decision.dismissFailures}
+      />
     </Stack>
   )
+}
+
+/** ปุ่มของแต่ละแถว · null = ผู้ใช้ไม่มีสิทธิ์ทำอะไรเลย (ไม่แสดงคอลัมน์) */
+interface RowActions {
+  canApprove: boolean
+  canReject: boolean
+  onApprove: (id: string) => void
+  onReject: (id: string) => void
 }
 
 interface ResultsProps extends Omit<BodyProps, 'query'> {
@@ -119,13 +165,23 @@ function ProposalsResults({ search, staleTime, onStaleTimeChange, ...bodyProps }
 interface BodyProps {
   query: UseQueryResult<Paginated<OrderProposal>>
   search: ProposalSearch
+  actions: RowActions | null
+  pendingIds: ReadonlySet<string>
   onPageChange: (page: number) => void
   onPageSizeChange: (size: ProposalSearch['pageSize']) => void
   onResetFilters: () => void
 }
 
 /** 4 สถานะ: loading, error, empty, success */
-function ProposalsBody({ query, search, onPageChange, onPageSizeChange, onResetFilters }: BodyProps) {
+function ProposalsBody({
+  query,
+  search,
+  actions,
+  pendingIds,
+  onPageChange,
+  onPageSizeChange,
+  onResetFilters,
+}: BodyProps) {
   // 1) loading ครั้งแรก: ยังไม่มีข้อมูลใน cache เลย (ครั้งต่อไปจะมี placeholder จาก keepPreviousData)
   if (query.isPending) return <TableSkeleton />
 
@@ -162,7 +218,7 @@ function ProposalsBody({ query, search, onPageChange, onPageSizeChange, onResetF
       <Paper variant="outlined">
         {/* แถบบางๆ บอกว่ากำลังโหลด โดยไม่ซ่อนข้อมูลเดิม */}
         <Box sx={{ height: 4 }}>{query.isFetching && <LinearProgress aria-label="กำลังโหลดข้อมูล" />}</Box>
-        <ProposalTable rows={items} stale={query.isPlaceholderData} />
+        <ProposalTable rows={items} stale={query.isPlaceholderData} actions={actions} pendingIds={pendingIds} />
         <TablePagination
           component="div"
           count={total}
@@ -186,7 +242,14 @@ function ProposalsBody({ query, search, onPageChange, onPageSizeChange, onResetF
 
 const NUMBER = new Intl.NumberFormat('th-TH')
 
-function ProposalTable({ rows, stale }: { rows: OrderProposal[]; stale: boolean }) {
+interface TableProps {
+  rows: OrderProposal[]
+  stale: boolean
+  actions: RowActions | null
+  pendingIds: ReadonlySet<string>
+}
+
+function ProposalTable({ rows, stale, actions, pendingIds }: TableProps) {
   return (
     // stale = กำลังแสดงข้อมูลของหน้าก่อนระหว่างรอหน้าใหม่ → ทำให้จางลงและบอก screen reader ว่ากำลังโหลด
     <TableContainer sx={{ maxHeight: 600, opacity: stale ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={stale}>
@@ -203,25 +266,63 @@ function ProposalTable({ rows, stale }: { rows: OrderProposal[]; stale: boolean 
             <TableCell align="right">ระบบแนะนำ</TableCell>
             <TableCell align="right">แก้เป็น</TableCell>
             <TableCell>สถานะ</TableCell>
+            {actions && <TableCell>การดำเนินการ</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((p) => (
-            <TableRow key={p.id} hover>
-              <TableCell>{p.id}</TableCell>
-              <TableCell>{p.sku}</TableCell>
-              <TableCell>{p.productName}</TableCell>
-              <TableCell>{p.locationId}</TableCell>
-              <TableCell align="right">{NUMBER.format(p.onHand)}</TableCell>
-              <TableCell align="right">{NUMBER.format(p.onOrder)}</TableCell>
-              <TableCell align="right">{NUMBER.format(p.forecastDaily)}</TableCell>
-              <TableCell align="right">{NUMBER.format(p.suggestedQty)}</TableCell>
-              <TableCell align="right">{p.finalQty === null ? '—' : NUMBER.format(p.finalQty)}</TableCell>
-              <TableCell>
-                <StatusChip status={p.status} />
-              </TableCell>
-            </TableRow>
-          ))}
+          {rows.map((p) => {
+            const pending = pendingIds.has(p.id)
+            return (
+              <TableRow key={p.id} hover>
+                <TableCell>{p.id}</TableCell>
+                <TableCell>{p.sku}</TableCell>
+                <TableCell>{p.productName}</TableCell>
+                <TableCell>{p.locationId}</TableCell>
+                <TableCell align="right">{NUMBER.format(p.onHand)}</TableCell>
+                <TableCell align="right">{NUMBER.format(p.onOrder)}</TableCell>
+                <TableCell align="right">{NUMBER.format(p.forecastDaily)}</TableCell>
+                <TableCell align="right">{NUMBER.format(p.suggestedQty)}</TableCell>
+                <TableCell align="right">{p.finalQty === null ? '—' : NUMBER.format(p.finalQty)}</TableCell>
+                <TableCell>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <StatusChip status={p.status} />
+                    {/* optimistic: สถานะที่เห็นยังไม่ได้รับการยืนยันจากเซิร์ฟเวอร์ ต้องบอกผู้ใช้ */}
+                    {pending && <CircularProgress size={14} aria-label={`กำลังบันทึก ${p.id}`} />}
+                  </Stack>
+                </TableCell>
+                {actions && (
+                  <TableCell>
+                    <Stack direction="row" spacing={1}>
+                      {/* ใช้ state machine เดียวกับเซิร์ฟเวอร์ตัดสินว่าแสดงปุ่มไหน ไม่เขียนเงื่อนไขสถานะซ้ำ */}
+                      {actions.canApprove && canTransition(p.status, 'approve') && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="success"
+                          disabled={pending}
+                          aria-label={`อนุมัติ ${p.id}`}
+                          onClick={() => actions.onApprove(p.id)}
+                        >
+                          อนุมัติ
+                        </Button>
+                      )}
+                      {actions.canReject && canTransition(p.status, 'reject') && (
+                        <Button
+                          size="small"
+                          color="error"
+                          disabled={pending}
+                          aria-label={`ปฏิเสธ ${p.id}`}
+                          onClick={() => actions.onReject(p.id)}
+                        >
+                          ปฏิเสธ
+                        </Button>
+                      )}
+                    </Stack>
+                  </TableCell>
+                )}
+              </TableRow>
+            )
+          })}
         </TableBody>
       </Table>
     </TableContainer>

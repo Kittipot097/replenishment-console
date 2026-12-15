@@ -5,7 +5,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { setAccessToken } from '../../api/client'
-import type { User } from '../../domain/types'
+import { ROLE_PERMISSIONS, type Permission, type User } from '../../domain/types'
 
 let currentUser: User | null = null
 const listeners = new Set<() => void>()
@@ -25,4 +25,13 @@ function subscribe(listener: () => void) {
 
 export function useSessionUser() {
   return useSyncExternalStore(subscribe, getSessionUser)
+}
+
+/**
+ * ผู้ใช้ปัจจุบันมีสิทธิ์นี้ไหม · ใช้ซ่อน/แสดงปุ่มเท่านั้น (UX)
+ * ไม่ใช่การป้องกันจริง: คนที่แก้โค้ดในเบราว์เซอร์ยิง API เองได้ เซิร์ฟเวอร์ต้องตรวจสิทธิ์ทุก request (mock ตอบ 403)
+ */
+export function useCan(permission: Permission) {
+  const user = useSessionUser()
+  return user !== null && ROLE_PERMISSIONS[user.role].includes(permission)
 }

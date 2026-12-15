@@ -24,6 +24,13 @@ export function describeError(error: unknown): ErrorDescription {
         return { title: 'ไม่มีสิทธิ์เข้าถึง', detail: error.message, retryable: false }
       case 404:
         return { title: 'ไม่พบข้อมูล', detail: error.message, retryable: false }
+      case 409:
+        // INVALID_TRANSITION / VERSION_CONFLICT: มีคนเปลี่ยนรายการนี้ไปก่อน ลองซ้ำก็ไม่ผ่าน ต้องดูข้อมูลล่าสุดก่อน
+        return {
+          title: 'ข้อมูลเปลี่ยนไปแล้ว',
+          detail: 'มีคนดำเนินการกับรายการนี้ไปก่อน ระบบโหลดข้อมูลล่าสุดให้แล้ว',
+          retryable: false,
+        }
       case 429: {
         const seconds = error.retryAfterMs === null ? null : Math.ceil(error.retryAfterMs / 1000)
         return {

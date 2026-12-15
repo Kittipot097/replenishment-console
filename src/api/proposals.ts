@@ -26,3 +26,15 @@ export const proposalListQuery = (filters: ProposalFilters) =>
     // queryFn ได้ { queryKey, signal } · ส่ง signal ต่อ เพื่อให้ request ที่ไม่มีใครใช้แล้วถูกยกเลิกได้
     queryFn: ({ signal }) => fetchProposals(filters, signal),
   })
+
+// ---------- คำสั่งเปลี่ยนสถานะ (สัปดาห์ 1 วัน 5) ----------
+
+export type Decision = { id: string; action: 'approve' } | { id: string; action: 'reject'; reason: string }
+
+/** อนุมัติ / ปฏิเสธ · เซิร์ฟเวอร์ตอบ proposal ฉบับล่าสุดกลับมา (status และ version ใหม่) */
+export function decideProposal(d: Decision) {
+  return apiFetch<OrderProposal>(`/api/proposals/${encodeURIComponent(d.id)}/${d.action}`, {
+    method: 'POST',
+    body: d.action === 'reject' ? { reason: d.reason } : undefined,
+  })
+}
