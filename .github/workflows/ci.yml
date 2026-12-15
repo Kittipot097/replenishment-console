@@ -13,9 +13,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # v4 รันบน Node 20 ที่ GitHub เลิกรองรับแล้ว (CI เตือนตั้งแต่ PR #1) · รุ่นใหม่รันบน Node 24
+      # pnpm/action-setup v6 รองรับ pnpm 12 และอ่านเวอร์ชันจาก packageManager ใน package.json
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm

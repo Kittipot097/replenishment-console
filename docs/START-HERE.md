@@ -13,13 +13,14 @@ pnpm install
 pnpm dev                 # เปิด http://localhost:5173
 ```
 
-| คำสั่ง                                           | ใช้ทำอะไร                               |
-| ---------------------------------------------- | -------------------------------------- |
-| `pnpm dev`                                     | เปิดแอปพร้อม mock API (MSW)              |
-| `pnpm test` / `pnpm test:watch`                | Vitest ทั้ง unit และ integration         |
-| `pnpm lint` · `pnpm typecheck` · `pnpm format` | ตรวจคุณภาพโค้ด                           |
-| `pnpm build`                                   | build สำหรับ production ซึ่งจะไม่มีโค้ด mock |
-| `VITE_ENABLE_MOCKS=true pnpm build`            | build ที่มี mock ใช้กับ preview deploy      |
+| คำสั่ง                                           | ใช้ทำอะไร                                                                                                   |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                     | เปิดแอปพร้อม mock API (MSW)                                                                                  |
+| `pnpm test` / `pnpm test:watch`                | Vitest ทั้ง unit และ integration                                                                             |
+| `pnpm lint` · `pnpm typecheck` · `pnpm format` | ตรวจคุณภาพโค้ด                                                                                               |
+| `pnpm check`                                   | รันทุกขั้นตามลำดับเดียวกับ CI (lint → format → typecheck → test → build) · **รันก่อน push ทุกครั้ง** รวมถึงหลังแก้แค่ docs |
+| `pnpm build`                                   | build สำหรับ production ซึ่งจะไม่มีโค้ด mock                                                                     |
+| `VITE_ENABLE_MOCKS=true pnpm build`            | build ที่มี mock ใช้กับ preview deploy                                                                          |
 
 > ⚠️ ถ้า pnpm นิ่งไปนาน ให้ลองรันใหม่โดยใส่ `CI=true pnpm install` เพราะเคยเจอว่า pnpm รุ่นใหม่ค้างรอให้ตอบคำถามใน terminal
 

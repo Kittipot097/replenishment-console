@@ -6,14 +6,20 @@
 
 1. **server state กับ client state ต่างกันอย่างไร ทำไมไม่เก็บข้อมูลจาก API ไว้ใน Redux ทั้งหมด**
    - ประเด็นที่ควรมี: server state มีเจ้าของคือเซิร์ฟเวอร์ ข้อมูลเก่าได้ (stale) ต้อง sync, cache, dedupe และ refetch · client state เป็นของ UI ล้วนๆ · ถ้าเก็บใน Redux เองต้องเขียนเรื่องพวกนี้ซ้ำเอง
+   - โค้ดใน repo: [queryClient.ts](../src/api/queryClient.ts) · [queryKeys.ts](../src/api/queryKeys.ts) · client state: [session.ts](../src/features/session/session.ts) · [notes วัน 1](notes/week1-day1.md)
 2. **`staleTime` กับ `gcTime` ต่างกันอย่างไร ตั้งค่าอย่างไรกับหน้าจอ proposal**
+   - โค้ดใน repo: [QueryLab.tsx](../src/features/proposals/QueryLab.tsx) (สลับ staleTime ดูผลสด) · `staleTime: 'static'` ใน [locations.ts](../src/api/locations.ts) · ผลทดลอง focus refetch ใน [notes วัน 1](notes/week1-day1.md)
 3. **ผู้ใช้พิมพ์ค้นหาเร็ว แล้วผลของคำเก่ามาถึงทีหลังและทับผลใหม่ จะป้องกันอย่างไร**
    - ประเด็นที่ควรมี: ใส่ค้นหาไว้ใน query key, debounce, AbortController/`signal`, ทำไม key ที่ถูกต้องแก้ปัญหานี้ได้
+   - โค้ดใน repo: [RaceLabPage.tsx](../src/features/race-lab/RaceLabPage.tsx) (3 วิธีเทียบกัน) · [SearchBox.tsx](../src/components/SearchBox.tsx) · [useDebouncedCallback.ts](../src/hooks/useDebouncedCallback.ts) · [notes วัน 3](notes/week1-day3.md)
 4. **อธิบาย optimistic update ตั้งแต่ต้นจนจบ และเมื่อไรไม่ควรใช้**
    - ประเด็นที่ควรมี: `onMutate` (cancel query → snapshot → set) → `onError` (rollback) → `onSettled` (invalidate) · ไม่ควรใช้เมื่อผลลัพธ์ขึ้นกับการคำนวณฝั่งเซิร์ฟเวอร์ หรือเมื่อ rollback แล้วผู้ใช้จะสับสน
+   - โค้ดใน repo: [useProposalDecision.ts](../src/features/proposals/useProposalDecision.ts) (rollback ทีละแถว ไม่ใช่ snapshot ทั้ง list) · [notes วัน 5](notes/week1-day5.md)
 5. **retry ทุก error ได้ไหม**
    - ประเด็นที่ควรมี: ไม่ควร retry 4xx · 429 ให้เคารพ `Retry-After` · exponential backoff · idempotency ของ POST
+   - โค้ดใน repo: [retryPolicy.ts](../src/api/retryPolicy.ts) · [client.ts](../src/api/client.ts) (`NetworkError`, `retryAfterMs`) · [QueryBoundary.tsx](../src/components/QueryBoundary.tsx) · [notes วัน 4](notes/week1-day4.md)
 6. **ทำไมเก็บฟิลเตอร์ไว้ใน URL**
+   - โค้ดใน repo: [search.ts](../src/features/proposals/search.ts) (Zod schema) · [routes/proposals.tsx](../src/routes/proposals.tsx) · [notes วัน 2](notes/week1-day2.md)
 
 ## สัปดาห์ 2: ตาราง ฟอร์ม และ state
 

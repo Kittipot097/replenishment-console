@@ -10,6 +10,10 @@ import { server } from '../mocks/node'
 // test ที่ผ่านยังจบเร็วเท่าเดิม เพราะ waitFor หยุดรอทันทีที่เงื่อนไขเป็นจริง
 configure({ asyncUtilTimeout: 3000 })
 
+// jsdom ไม่มี scrollTo · router (scrollRestoration) เรียกทุกครั้งที่เปลี่ยนหน้า ทำให้ log เต็มไปด้วย "Not implemented"
+// จนหา output ที่สำคัญไม่เจอ (เจอตอนทบทวนวันที่ 6)
+window.scrollTo = () => {}
+
 // test ต้องเร็วและไม่สุ่ม: ปิด latency และ error สุ่ม
 setMockConfig({ latency: '0', errorRate: 0 })
 
