@@ -1,0 +1,34 @@
+// Query key factory: รวม key ทั้งหมดไว้ที่เดียว
+// ทำไมต้องมี:
+//  1. key คือ "ที่อยู่" ของข้อมูลใน cache · ถ้าแต่ละไฟล์พิมพ์ key เอง จะพิมพ์ผิดหรือไม่ตรงกันได้ง่าย
+//     (สัปดาห์ 4 วัน 3 bug ข้อ 1 คือ "query key ผิดทำให้ cache ปนกัน")
+//  2. key เรียงเป็นลำดับชั้นจากกว้างไปแคบ ทำให้ invalidate ทีละกลุ่มได้ เพราะ TanStack Query จับคู่ key แบบ prefix
+//
+//   proposalKeys.all                → ['proposals']                       ทุกอย่างของ proposal
+//   proposalKeys.lists()            → ['proposals', 'list']               ทุกหน้าและทุกฟิลเตอร์
+//   proposalKeys.list({ page: 2 })  → ['proposals', 'list', { page: 2 }]  เฉพาะหน้า/ฟิลเตอร์นั้น
+//   proposalKeys.detail('PRP-1')    → ['proposals', 'detail', 'PRP-1']
+//
+// เช่น approve แล้วต้องการให้ทุก list โหลดใหม่ แต่ไม่แตะ detail ของรายการอื่น:
+//   queryClient.invalidateQueries({ queryKey: proposalKeys.lists() })
+
+import type { ProposalStatus } from '../domain/types'
+
+export interface ProposalFilters {
+  page: number
+  pageSize: number
+  status?: ProposalStatus[]
+  locationId?: string
+  search?: string
+  sort?: string
+}
+
+export const proposalKeys = {
+  all: ['proposals'] as const,
+  lists: () => [...proposalKeys.all, 'list'] as const,
+  // ฟิลเตอร์ทั้ง object อยู่ใน key → ฟิลเตอร์เปลี่ยน = key เปลี่ยน = เป็นอีก query หนึ่ง
+  // TanStack Query hash object แบบไม่สนลำดับ key ข้างใน จึงได้ cache เดียวกันไม่ว่าจะเรียงฟิลด์อย่างไร
+  list: (filters: ProposalFilters) => [...proposalKeys.lists(), filters] as const,
+  details: () => [...proposalKeys.all, 'detail'] as const,
+  detail: (id: string) => [...proposalKeys.details(), id] as const,
+}

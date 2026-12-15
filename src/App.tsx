@@ -1,185 +1,58 @@
-// หน้า "API Playground" ของสัปดาห์ 0
-// ตั้งใจเขียนด้วย fetch + useState ธรรมดา ยังไม่ใช้ TanStack Query
-// สัปดาห์ 1 ให้สร้างหน้า Proposals ใหม่ด้วย Query แล้วเทียบกับหน้านี้ว่าโค้ดเรื่อง loading / error / cache หายไปเท่าไร
+// โครงของแอป · วันที่ 2 จะเปลี่ยนการสลับหน้าจาก useState เป็น TanStack Router
+// state ในไฟล์นี้เป็น client state ล้วนๆ (หน้าที่เปิดอยู่, ผู้ใช้ที่ login) ไม่มีข้อมูลจาก server
 
+import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { Role } from './domain/types'
+import { setAccessToken } from './api/client'
+import type { User } from './domain/types'
+import { PlaygroundPage } from './features/playground/PlaygroundPage'
+import { ProposalsPage } from './features/proposals/ProposalsPage'
+import { LoginPanel } from './features/session/LoginPanel'
 
-interface CallResult {
-  method: string
-  path: string
-  status: number
-  ms: number
-  requestId: string | null
-  body: unknown
-}
-
-const PRESETS: { label: string; method: string; path: string; body?: unknown }[] = [
-  { label: 'GET /api/me', method: 'GET', path: '/api/me' },
-  { label: 'Proposals หน้า 1', method: 'GET', path: '/api/proposals?page=1&pageSize=5' },
-  { label: 'Proposals รออนุมัติ', method: 'GET', path: '/api/proposals?status=PENDING_APPROVAL&pageSize=5' },
-  { label: 'Proposal detail', method: 'GET', path: '/api/proposals/PRP-000002' },
-  { label: 'Approve PRP-000002', method: 'POST', path: '/api/proposals/PRP-000002/approve' },
-  {
-    label: 'Bulk approve',
-    method: 'POST',
-    path: '/api/proposals/bulk-approve',
-    body: { ids: ['PRP-000002', 'PRP-000003', 'PRP-000007', 'PRP-999999'] },
-  },
-  { label: 'Parameters ที่ขาด', method: 'GET', path: '/api/parameters?missing=true&locationId=DC-01&pageSize=5' },
-  { label: 'Exceptions HIGH', method: 'GET', path: '/api/exceptions?severity=HIGH&status=OPEN&pageSize=5' },
-  { label: 'Dashboard summary', method: 'GET', path: '/api/dashboard/summary' },
-  {
-    label: 'Forecast รายสัปดาห์',
-    method: 'GET',
-    path: '/api/dashboard/forecast?sku=SKU-000001&locationId=DC-01&granularity=week',
-  },
-]
-
-const LS = {
-  get: (k: string, fallback: string) => localStorage.getItem(k) ?? fallback,
-  set: (k: string, v: string) => localStorage.setItem(k, v),
-}
+type Page = 'proposals' | 'playground'
 
 export default function App() {
-  const [token, setToken] = useState<string | null>(null)
-  const [role, setRole] = useState<Role | null>(null)
-  const [latency, setLatency] = useState(() => LS.get('mock.latency', 'random'))
-  const [errorRate, setErrorRate] = useState(() => LS.get('mock.errorRate', '0'))
-  const [ttl, setTtl] = useState(() => LS.get('mock.tokenTtlSec', '900'))
-  const [results, setResults] = useState<CallResult[]>([])
-  const [pending, setPending] = useState(false)
+  const [page, setPage] = useState<Page>('proposals')
+  const [user, setUser] = useState<User | null>(null)
+  const queryClient = useQueryClient()
 
-  async function call(method: string, path: string, body?: unknown, auth = token) {
-    setPending(true)
-    const started = performance.now()
-    try {
-      const res = await fetch(path, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(auth && { Authorization: `Bearer ${auth}` }),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
-      const json: unknown = await res.json().catch(() => null)
-      const result: CallResult = {
-        method,
-        path,
-        status: res.status,
-        ms: Math.round(performance.now() - started),
-        requestId: res.headers.get('x-request-id'),
-        body: json,
-      }
-      setResults((prev) => [result, ...prev].slice(0, 20))
-      return result
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function login(r: Role) {
-    const res = await call('POST', '/api/auth/login', { username: r }, null)
-    if (res.status === 200) {
-      const data = res.body as { accessToken: string }
-      setToken(data.accessToken)
-      setRole(r)
-    }
+  function logout() {
+    setAccessToken(null)
+    queryClient.removeQueries()
+    setUser(null)
   }
 
   return (
-    <main>
-      <header>
-        <h1>Replenishment Console · API Playground</h1>
-        <p className="muted">สัปดาห์ 0: ทดลองเรียก mock API (MSW) ดูผลในแท็บ Network ของ DevTools ควบคู่ไปด้วย</p>
-      </header>
+    <>
+      <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Toolbar variant="dense" sx={{ gap: 1 }}>
+          <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600, mr: 2 }}>
+            Replenishment Console
+          </Typography>
+          <nav aria-label="เมนูหลัก">
+            {(['proposals', 'playground'] as const).map((p) => (
+              <Button key={p} onClick={() => setPage(p)} aria-current={page === p ? 'page' : undefined}>
+                {p === 'proposals' ? 'Proposals' : 'API Playground'}
+              </Button>
+            ))}
+          </nav>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
+            {user && (
+              <>
+                <Typography variant="body2">{user.name}</Typography>
+                <Button size="small" onClick={logout}>
+                  ออกจากระบบ
+                </Button>
+              </>
+            )}
+          </Box>
+        </Toolbar>
+      </AppBar>
 
-      <section className="panel">
-        <h2>1. เข้าสู่ระบบ</h2>
-        <div className="row">
-          {(['viewer', 'planner', 'approver'] as const).map((r) => (
-            <button key={r} onClick={() => login(r)} aria-pressed={role === r}>
-              {r}
-            </button>
-          ))}
-          <span className="muted">{role ? `ใช้บทบาท ${role}` : 'ยังไม่ได้เข้าสู่ระบบ (จะได้ 401)'}</span>
-        </div>
-      </section>
-
-      <section className="panel">
-        <h2>2. สวิตช์สำหรับฝึก</h2>
-        <div className="row">
-          <label>
-            latency{' '}
-            <select
-              value={latency}
-              onChange={(e) => {
-                setLatency(e.target.value)
-                LS.set('mock.latency', e.target.value)
-              }}
-            >
-              <option value="0">0</option>
-              <option value="random">random (200–1500ms)</option>
-              <option value="slow">slow (2.5–4s)</option>
-            </select>
-          </label>
-          <label>
-            errorRate{' '}
-            <input
-              type="number"
-              min={0}
-              max={1}
-              step={0.1}
-              value={errorRate}
-              onChange={(e) => {
-                setErrorRate(e.target.value)
-                LS.set('mock.errorRate', e.target.value)
-              }}
-            />
-          </label>
-          <label>
-            tokenTtlSec{' '}
-            <input
-              type="number"
-              min={5}
-              step={5}
-              value={ttl}
-              onChange={(e) => {
-                setTtl(e.target.value)
-                LS.set('mock.tokenTtlSec', e.target.value)
-              }}
-            />
-          </label>
-        </div>
-        <p className="muted">เก็บใน localStorage และมีผลกับ request ถัดไปทันที (tokenTtlSec มีผลตอน login ครั้งถัดไป)</p>
-      </section>
-
-      <section className="panel">
-        <h2>3. เรียก API</h2>
-        <div className="row wrap">
-          {PRESETS.map((p) => (
-            <button key={p.label} disabled={pending} onClick={() => call(p.method, p.path, p.body)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2>ผลลัพธ์ล่าสุด</h2>
-        {results.length === 0 && <p className="muted">ยังไม่มี request</p>}
-        {results.map((r, i) => (
-          <details key={results.length - i} open={i === 0} className="result">
-            <summary>
-              <code className={r.status < 400 ? 'ok' : 'err'}>{r.status}</code> <code>{r.method}</code> {r.path}{' '}
-              <span className="muted">
-                · {r.ms}ms · {r.requestId}
-              </span>
-            </summary>
-            <pre>{JSON.stringify(r.body, null, 2)}</pre>
-          </details>
-        ))}
-      </section>
-    </main>
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        {page === 'playground' ? <PlaygroundPage /> : user ? <ProposalsPage /> : <LoginPanel onLogin={setUser} />}
+      </Container>
+    </>
   )
 }
