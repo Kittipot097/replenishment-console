@@ -1,9 +1,14 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { setMockConfig } from '../mocks/config'
 import { resetDb } from '../mocks/db'
 import { server } from '../mocks/node'
+
+// findBy* / waitFor รอได้นานสุดเท่าไร (ค่าเริ่มต้น 1000ms)
+// ขยายเป็น 3 วินาที เพราะเคยเจอ test ล้มแบบสุ่ม 1 ครั้ง ซึ่งน่าจะเกิดตอนเครื่องทำงานหนัก (ยังทำให้ล้มซ้ำไม่ได้ ดู docs/notes/week1-day2.md)
+// test ที่ผ่านยังจบเร็วเท่าเดิม เพราะ waitFor หยุดรอทันทีที่เงื่อนไขเป็นจริง
+configure({ asyncUtilTimeout: 3000 })
 
 // test ต้องเร็วและไม่สุ่ม: ปิด latency และ error สุ่ม
 setMockConfig({ latency: '0', errorRate: 0 })

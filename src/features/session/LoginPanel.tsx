@@ -1,22 +1,22 @@
 import { Button, Paper, Stack, Typography } from '@mui/material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { login } from '../../api/auth'
-import { setAccessToken } from '../../api/client'
+import { setSession } from './session'
 import { ErrorState } from '../../components/ErrorState'
-import type { Role, User } from '../../domain/types'
+import type { Role } from '../../domain/types'
 
 const ROLES: Role[] = ['viewer', 'planner', 'approver']
 
 /** ชั่วคราวสำหรับสัปดาห์ 1 · สัปดาห์ 3 วัน 4 จะเปลี่ยนเป็นหน้า login + route guard จริง */
-export function LoginPanel({ onLogin }: { onLogin: (user: User) => void }) {
+export function LoginPanel() {
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: login,
     onSuccess: ({ accessToken, user }) => {
-      setAccessToken(accessToken)
       // cache เป็นของผู้ใช้คนก่อน ห้ามแสดงให้คนใหม่เห็น จึงล้างทิ้งทั้งหมด
+      // ล้างก่อน setSession เพราะ setSession ทำให้หน้าเปลี่ยนทันที และต้องไม่มีจังหวะไหนที่หน้าใหม่อ่าน cache เก่า
       queryClient.removeQueries()
-      onLogin(user)
+      setSession({ user, accessToken })
     },
   })
 

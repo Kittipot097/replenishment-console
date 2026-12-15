@@ -33,3 +33,12 @@
 - หาเจอด้วยวิธีไหน: (1) `performance.getEntriesByType('resource')` เห็นเวลาห่างกัน 1ms → อ่าน source ของ query-core (2) อ่านข้อความ error แล้วเห็นว่ามี DOM จาก test ก่อนค้างอยู่
 - ครั้งหน้าจะทำต่างไปอย่างไร: ตอนนับ request ด้วย `performance` ต้องกรองด้วย `pathname ===` เพราะ `includes('/api/proposals')` ไปเจอไฟล์ `/src/api/proposals.ts` ด้วย ทำให้นับเกิน
 - ⬜ (ของคุณ) เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึกข้อ 6 ใน notes:
+
+### 2026-12-15 · สัปดาห์ 1 วัน 2 · Pagination + ฟิลเตอร์ใน URL (Claude เขียน · รายละเอียดอยู่ใน docs/notes/week1-day2.md)
+
+- เจออะไร: test ของ URL ล้ม 5 ตัวพร้อมกัน ทุกตัวบอกว่าได้ `undefined` แทนค่าเริ่มต้น เช่น `page`
+- สาเหตุจริง: test อ่าน `router.state.location.search` ซึ่งเป็นค่าใน URL หลัง `stripSearchParams` (ค่าเริ่มต้นถูกตัดทิ้ง) แอปทำงานถูกต้อง แต่ test อ่านผิดที่
+- แก้อย่างไร: อ่านจาก `router.state.matches.at(-1).search` ซึ่งผ่าน schema แล้ว
+- หาเจอด้วยวิธีไหน: ข้อความ error ของ assertion (`expected {} to match { page: 1 }`) → นึกได้ว่า URL ถูก strip
+- ครั้งหน้าจะทำต่างไปอย่างไร: เวลามีการแปลงข้อมูลหลายชั้น (URL ดิบ → middleware → schema) ให้รู้ก่อนว่ากำลังอ่านจากชั้นไหน
+- ⬜ (ของคุณ) เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึกข้อ 6 ใน notes:

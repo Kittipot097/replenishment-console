@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { proposalKeys } from '../../api/queryKeys'
+import { DEFAULT_PROPOSAL_SEARCH, proposalSearchSchema, toProposalFilters } from './search'
+
+describe('proposalSearchSchema', () => {
+  it('ไม่มีค่าเลย → ค่าเริ่มต้นทั้งหมด', () => {
+    expect(proposalSearchSchema.parse({})).toEqual({ page: 1, pageSize: 50, search: '', status: [], locationId: '' })
+  })
+
+  it.each([
+    ['page ติดลบ', { page: -5 }, { page: 1 }],
+    ['page ทศนิยม', { page: 2.5 }, { page: 1 }],
+    ['page เป็น string', { page: 'abc' }, { page: 1 }],
+    ['pageSize ที่ไม่อนุญาต', { pageSize: 7 }, { pageSize: 50 }],
+    ['status มีค่าที่ไม่รู้จัก', { status: ['DRAFT', 'NOPE'] }, { status: [] }],
+    ['search มีช่องว่างหัวท้าย', { search: '  SKU-1  ' }, { search: 'SKU-1' }],
+  ])('%s → ตกกลับเป็นค่าที่ใช้ได้', (_, input, expected) => {
+    expect(proposalSearchSchema.parse(input)).toMatchObject(expected)
+  })
+})
+
+describe('toProposalFilters', () => {
+  it('ค่าว่างไม่อยู่ในฟิลเตอร์ → key เดียวกับกรณีไม่ได้ระบุ', () => {
+    expect(toProposalFilters(DEFAULT_PROPOSAL_SEARCH)).toEqual({ page: 1, pageSize: 50 })
+  })
+
+  it('ลำดับ status ที่เลือกไม่ทำให้ได้ query key ต่างกัน', () => {
+    const a = toProposalFilters({ ...DEFAULT_PROPOSAL_SEARCH, status: ['DRAFT', 'APPROVED'] })
+    const b = toProposalFilters({ ...DEFAULT_PROPOSAL_SEARCH, status: ['APPROVED', 'DRAFT'] })
+    expect(proposalKeys.list(a)).toEqual(proposalKeys.list(b))
+  })
+})

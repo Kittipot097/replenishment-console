@@ -1,0 +1,64 @@
+// โครงของทุกหน้า: แถบบน + เนื้อหาของ route ลูก (<Outlet />)
+// วันที่ 1 สลับหน้าด้วย useState · วันที่ 2 เปลี่ยนเป็น URL จริง จึงกด back/forward, bookmark และส่งลิงก์ให้คนอื่นได้
+
+import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
+import { createLink, createRootRouteWithContext, Outlet } from '@tanstack/react-router'
+import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
+import { setSession, useSessionUser } from '../features/session/session'
+import type { RouterContext } from '../router'
+
+// ปุ่มของ MUI ที่ทำงานเป็น <Link> ของ router (type-safe ทั้ง to และ search)
+const NavButton = createLink(Button)
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+  component: RootLayout,
+})
+
+function RootLayout() {
+  const user = useSessionUser()
+  const queryClient = useQueryClient()
+
+  function logout() {
+    queryClient.removeQueries()
+    setSession(null)
+  }
+
+  return (
+    <>
+      <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Toolbar variant="dense" sx={{ gap: 1 }}>
+          <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600, mr: 2 }}>
+            Replenishment Console
+          </Typography>
+          <nav aria-label="เมนูหลัก">
+            {/* activeProps: router ใส่ aria-current="page" ให้ลิงก์ของหน้าปัจจุบันเอง */}
+            <NavButton to="/proposals" activeProps={{ variant: 'outlined' }}>
+              Proposals
+            </NavButton>
+            <NavButton to="/playground" activeProps={{ variant: 'outlined' }}>
+              API Playground
+            </NavButton>
+          </nav>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
+            {user && (
+              <>
+                <Typography variant="body2">{user.name}</Typography>
+                <Button size="small" onClick={logout}>
+                  ออกจากระบบ
+                </Button>
+              </>
+            )}
+          </Box>
+        </Toolbar>
+      </AppBar>
+
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        <Outlet />
+      </Container>
+
+      {/* ตัดออกเองใน production build */}
+      <TanStackRouterDevtools position="bottom-left" />
+    </>
+  )
+}

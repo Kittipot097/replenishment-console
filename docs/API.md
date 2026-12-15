@@ -69,6 +69,12 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 | POST   | `/api/proposals/:id/reject`   | approver · body `{ reason }`                                                                                                       |
 | POST   | `/api/proposals/bulk-approve` | `{ ids: string[] }` → `{ succeeded: [], failed: [{ id, error }] }` (id ที่ลงท้ายด้วย `7` ล้มด้วย `LOCKED` เสมอ ไว้ฝึกแสดงผลแบบสำเร็จบางส่วน) |
 
+### Locations
+
+| method | path             | หมายเหตุ                                                               |
+| ------ | ---------------- | --------------------------------------------------------------------- |
+| GET    | `/api/locations` | สาขาและ DC ทั้งหมด `[{ id, type, name, region }]` ใช้เติม dropdown ฟิลเตอร์ |
+
 ### Parameters
 
 | method | path                               | หมายเหตุ                                     |
