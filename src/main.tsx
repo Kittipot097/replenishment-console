@@ -2,6 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { AppProviders } from './AppProviders.tsx'
+import { createQueryClient } from './api/queryClient.ts'
+
+// สร้างครั้งเดียวต่อการเปิดแอป · cache ทั้งหมดอยู่ใน object นี้
+const queryClient = createQueryClient()
 
 async function enableMocking() {
   // dynamic import ทำให้โค้ด mock แยกเป็น chunk ของตัวเอง ไม่ปนกับโค้ดแอป
@@ -14,7 +19,9 @@ async function enableMocking() {
 enableMocking().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <AppProviders queryClient={queryClient}>
+        <App />
+      </AppProviders>
     </StrictMode>,
   )
 })

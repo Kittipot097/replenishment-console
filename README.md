@@ -1,5 +1,7 @@
 # Replenishment Console (practice)
 
+[![CI](https://github.com/Kittipot097/replenishment-console/actions/workflows/ci.yml/badge.svg)](https://github.com/Kittipot097/replenishment-console/actions/workflows/ci.yml)
+
 repo สำหรับฝึก frontend สาย **data-heavy React + TypeScript** โดยทำหน้าจอจัดการการเติมสต๊อก (supply chain replenishment) ที่ทีมฝ่ายปฏิบัติการใช้จริง ได้แก่ ตั้งค่าพารามิเตอร์ ตรวจและอนุมัติใบเสนอสั่งของ ดูรายการผิดปกติ และดู dashboard
 
 เป้าหมายมี 2 ข้อ
@@ -34,6 +36,7 @@ repo สำหรับฝึก frontend สาย **data-heavy React + TypeScr
 | [docs/API.md](docs/API.md)               | สัญญา API ปลอม (MSW) ที่ฝั่ง frontend เรียก                         |
 | [docs/INTERVIEW.md](docs/INTERVIEW.md)   | คลังคำถามเทคนิคพร้อมประเด็นที่คำตอบดีควรมี                            |
 | [docs/LESSONS.md](docs/LESSONS.md)       | บันทึกปัญหาที่เจอและวิธีแก้ เขียนทุกวัน                                  |
+| [docs/notes/](docs/notes/)               | บันทึกทบทวนรายวัน: โค้ดทำอะไร ผลการทดลอง และคำถามทบทวนตัวเอง       |
 
 ## ความคืบหน้า
 

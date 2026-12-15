@@ -1,0 +1,28 @@
+// ฟังก์ชันดึงข้อมูล + queryOptions ของ proposal
+// ใช้ queryOptions() ของ v5 รวม key + fn + ตัวเลือกไว้ด้วยกัน แล้วเอาไปใช้ซ้ำได้ทั้ง
+// useQuery(...), queryClient.prefetchQuery(...), queryClient.getQueryData(...) โดย type ตามไปด้วยอัตโนมัติ
+
+import { queryOptions } from '@tanstack/react-query'
+import type { OrderProposal, Paginated } from '../domain/types'
+import { apiFetch } from './client'
+import { proposalKeys, type ProposalFilters } from './queryKeys'
+
+export function toSearchParams(f: ProposalFilters): URLSearchParams {
+  const p = new URLSearchParams({ page: String(f.page), pageSize: String(f.pageSize) })
+  if (f.status?.length) p.set('status', f.status.join(','))
+  if (f.locationId) p.set('locationId', f.locationId)
+  if (f.search) p.set('search', f.search)
+  if (f.sort) p.set('sort', f.sort)
+  return p
+}
+
+export function fetchProposals(filters: ProposalFilters, signal?: AbortSignal) {
+  return apiFetch<Paginated<OrderProposal>>(`/api/proposals?${toSearchParams(filters)}`, { signal })
+}
+
+export const proposalListQuery = (filters: ProposalFilters) =>
+  queryOptions({
+    queryKey: proposalKeys.list(filters),
+    // queryFn ได้ { queryKey, signal } · ส่ง signal ต่อ เพื่อให้ request ที่ไม่มีใครใช้แล้วถูกยกเลิกได้
+    queryFn: ({ signal }) => fetchProposals(filters, signal),
+  })

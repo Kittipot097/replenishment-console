@@ -24,3 +24,12 @@
 - แก้อย่างไร: (1) อ่าน type ใน `node_modules/msw/lib/**/index.d.ts` แล้วเปลี่ยนชื่อตาม (2) ใส่ script ใหม่หลัง pnpm ทำงานเสร็จ (3) รันใหม่โดยใส่ `CI=true`
 - หาเจอด้วยวิธีไหน: ข้อความ error ของ `tsc` → อ่านไฟล์ `.d.ts`
 - ครั้งหน้าจะทำต่างไปอย่างไร: พอขึ้นเวอร์ชัน major ให้อ่าน type หรือ migration guide ก่อนเขียนจากความจำ · test ผ่านตั้งแต่รอบแรกยังไว้ใจไม่ได้ ต้องลองทำให้มันล้ม (ลบการเช็ก `version` ออกแล้ว test ล้มจริง จึงเชื่อได้)
+
+### 2026-12-15 · สัปดาห์ 1 วัน 1 · พื้นฐาน TanStack Query (Claude เขียน · รายละเอียดอยู่ใน docs/notes/week1-day1.md)
+
+- เจออะไร: (1) ตอน dev หน้า Proposals ยิง `/api/proposals` 2 ครั้งพร้อมกัน (2) test ผ่านทีละตัว แต่พอรันทั้งชุดเจอ "multiple elements with role alert"
+- สาเหตุจริง: (1) StrictMode ทำ mount → unmount → mount และเมื่อ queryFn อ่าน `signal` ไปแล้ว การที่ observer หายหมดทำให้ request ถูกยกเลิก (`query.js` → `removeObserver`) แล้วยิงใหม่ตอน mount รอบสอง · production ยิงครั้งเดียว (2) Testing Library จะ cleanup เองเฉพาะเมื่อเปิด Vitest `globals`
+- แก้อย่างไร: (1) ไม่ต้องแก้ เพราะเป็นพฤติกรรมที่ถูกต้อง (2) เรียก `cleanup()` ใน `afterEach` ของ setup
+- หาเจอด้วยวิธีไหน: (1) `performance.getEntriesByType('resource')` เห็นเวลาห่างกัน 1ms → อ่าน source ของ query-core (2) อ่านข้อความ error แล้วเห็นว่ามี DOM จาก test ก่อนค้างอยู่
+- ครั้งหน้าจะทำต่างไปอย่างไร: ตอนนับ request ด้วย `performance` ต้องกรองด้วย `pathname ===` เพราะ `includes('/api/proposals')` ไปเจอไฟล์ `/src/api/proposals.ts` ด้วย ทำให้นับเกิน
+- ⬜ (ของคุณ) เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึกข้อ 6 ใน notes:
