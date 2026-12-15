@@ -46,6 +46,7 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 - `mock.latency` = `"0" | "random" | "slow"`
 - `mock.errorRate` = `0`–`1`
 - `mock.tokenTtlSec` = จำนวนวินาทีก่อน token หมดอายุ
+- `mock.searchRace` = `"true"` ทำให้ `GET /api/proposals` ที่มี `search` **ยิ่งคำสั้นยิ่งตอบช้า** (`max(400, 1900 − ความยาว × 300)` ms) คำเก่าที่พิมพ์ก่อนจึงตอบกลับทีหลังคำใหม่เสมอ ใช้ฝึก race condition (มีสวิตช์ให้ในหน้า Race Lab)
 
 ## Endpoints
 

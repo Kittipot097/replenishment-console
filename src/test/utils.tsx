@@ -60,3 +60,13 @@ export function loginAs(role: Role) {
 export function logout() {
   setSession(null)
 }
+
+/**
+ * "ประตู": promise ที่รอจนกว่าจะสั่ง open() · ใช้ทำให้ handler ของ MSW ค้างไว้ แล้วกำหนดเองว่าใครตอบก่อน-หลัง
+ * test ที่ต้องการจัดลำดับเวลาแบบนี้จะได้ผลแน่นอน ไม่ต้องพึ่ง setTimeout หรือเดาเวลา
+ */
+export function createGate() {
+  let open!: () => void
+  const promise = new Promise<void>((resolve) => (open = resolve))
+  return { promise, open }
+}

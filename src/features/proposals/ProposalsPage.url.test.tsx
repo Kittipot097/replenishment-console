@@ -75,24 +75,6 @@ describe('Proposals: state ใน URL', () => {
     await waitFor(() => expect(currentSearch(router)).toMatchObject({ page: 1, status: ['APPROVED'] }))
   })
 
-  it('ค้นหาเมื่อกด Enter เท่านั้น · ค่าในช่องค้นหาตามมาเมื่อกด back', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderRoute('/proposals')
-    await table()
-    const box = screen.getByRole('textbox', { name: 'ค้นหา SKU หรือชื่อสินค้า' })
-
-    await user.type(box, 'SKU-0001')
-    expect(currentSearch(router).search).toBe('') // ยังไม่กด Enter → URL ยังไม่เปลี่ยน
-
-    await user.keyboard('{Enter}')
-    await waitFor(() => expect(currentSearch(router).search).toBe('SKU-0001'))
-    await waitFor(async () => expect(await firstRowId()).toMatch(/^PRP-/))
-
-    router.history.back()
-    // ช่องค้นหาถูกสร้างใหม่ตาม key = ค่าใน URL จึงว่างตาม โดยไม่ต้องมี useEffect
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'ค้นหา SKU หรือชื่อสินค้า' })).toHaveValue(''))
-  })
-
   it('ค่าที่ผิดใน URL ตกกลับเป็นค่าเริ่มต้น หน้าจอไม่พัง', async () => {
     const calls = spyProposalRequests()
     const { router } = await renderRoute('/proposals?page=-5&pageSize=7&status=%5B%22NOPE%22%5D')

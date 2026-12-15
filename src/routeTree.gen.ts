@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProposalsRouteImport } from './routes/proposals'
+import { Route as RaceLabRouteImport } from './routes/race-lab'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const ProposalsRoute = ProposalsRouteImport.update({
   path: '/proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RaceLabRoute = RaceLabRouteImport.update({
+  id: '/race-lab',
+  path: '/race-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
+  '/race-lab': typeof RaceLabRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
+  '/race-lab': typeof RaceLabRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
+  '/race-lab': typeof RaceLabRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/playground' | '/proposals'
+  fullPaths: '/' | '/playground' | '/proposals' | '/race-lab'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/playground' | '/proposals'
-  id: '__root__' | '/' | '/playground' | '/proposals'
+  to: '/' | '/playground' | '/proposals' | '/race-lab'
+  id: '__root__' | '/' | '/playground' | '/proposals' | '/race-lab'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlaygroundRoute: typeof PlaygroundRoute
   ProposalsRoute: typeof ProposalsRoute
+  RaceLabRoute: typeof RaceLabRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/race-lab': {
+      id: '/race-lab'
+      path: '/race-lab'
+      fullPath: '/race-lab'
+      preLoaderRoute: typeof RaceLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlaygroundRoute: PlaygroundRoute,
   ProposalsRoute: ProposalsRoute,
+  RaceLabRoute: RaceLabRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -3,6 +3,7 @@
 //   localStorage.setItem('mock.latency', 'slow')
 //   localStorage.setItem('mock.errorRate', '0.5')
 //   localStorage.setItem('mock.tokenTtlSec', '20')
+//   localStorage.setItem('mock.searchRace', 'true')
 
 export type LatencyMode = '0' | 'random' | 'slow'
 
@@ -10,12 +11,18 @@ export interface MockConfig {
   latency: LatencyMode
   errorRate: number
   tokenTtlSec: number
+  /**
+   * จำลอง race condition ของการค้นหา (สัปดาห์ 1 วัน 3): คำค้นยิ่งสั้นยิ่งตอบช้า
+   * พิมพ์ "S" → "SK" → "SKU" request ของคำที่พิมพ์ก่อนจะกลับมาทีหลัง ทับผลของคำล่าสุดได้ถ้าโค้ดไม่ป้องกัน
+   */
+  searchRace: boolean
 }
 
 export const DEFAULT_CONFIG: MockConfig = {
   latency: 'random',
   errorRate: 0,
   tokenTtlSec: 15 * 60,
+  searchRace: false,
 }
 
 /** ใช้ใน test (Node ไม่มี localStorage จริง) */
@@ -40,6 +47,7 @@ export function getMockConfig(): MockConfig {
     latency: latency === '0' || latency === 'random' || latency === 'slow' ? latency : DEFAULT_CONFIG.latency,
     errorRate: Number.isFinite(errorRate) && errorRate >= 0 && errorRate <= 1 ? errorRate : DEFAULT_CONFIG.errorRate,
     tokenTtlSec: Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_CONFIG.tokenTtlSec,
+    searchRace: read('mock.searchRace') === 'true',
     ...override,
   }
 }

@@ -1,6 +1,7 @@
 // สัปดาห์ 1 วัน 1–2: หน้า Proposals
 // วัน 1: useQuery + 4 สถานะ
 // วัน 2: page / pageSize / ฟิลเตอร์อยู่ใน URL (URL คือ state เพียงที่เดียว ไม่มี useState ซ้ำ) + keepPreviousData
+// วัน 3: ค้นหาระหว่างพิมพ์ (debounce) · ไม่มีโค้ดกัน race condition ในไฟล์นี้เลย เพราะ query key + signal จัดการให้ (ดู docs/notes/week1-day3.md)
 
 import {
   Box,
@@ -51,9 +52,9 @@ export function ProposalsPage() {
    * เปลี่ยน search params = navigate ไป URL ใหม่ (push เข้า history จึงกด back ได้)
    * เปลี่ยนฟิลเตอร์หรือขนาดหน้า → กลับไปหน้า 1 เสมอ (หน้า 37 ของฟิลเตอร์เดิมอาจไม่มีในฟิลเตอร์ใหม่)
    */
-  function updateSearch(patch: Partial<ProposalSearch>) {
+  function updateSearch(patch: Partial<ProposalSearch>, { replace = false }: { replace?: boolean } = {}) {
     const keepPage = Object.keys(patch).length === 1 && 'page' in patch
-    void navigate({ search: (prev) => ({ ...prev, ...patch, ...(!keepPage && { page: 1 }) }) })
+    void navigate({ search: (prev) => ({ ...prev, ...patch, ...(!keepPage && { page: 1 }) }), replace })
   }
 
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / search.pageSize)) : null
