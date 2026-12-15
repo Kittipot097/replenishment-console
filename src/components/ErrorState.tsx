@@ -1,4 +1,5 @@
 import { Alert, AlertTitle, Button, Stack, Typography } from '@mui/material'
+import { useState } from 'react'
 import { isApiError } from '../api/client'
 import { describeError } from './describeError'
 
@@ -24,13 +25,36 @@ export function ErrorState({ error, onRetry, compact = false }: Props) {
       <AlertTitle>{title}</AlertTitle>
       <Stack spacing={0.5}>
         <span>{detail}</span>
-        {/* requestId ให้ผู้ใช้ส่งต่อให้ทีม support ได้ และใช้ค้นหา log ฝั่ง server (INTERVIEW ข้อ 22) */}
-        {requestId && (
-          <Typography variant="caption" component="span">
-            รหัสอ้างอิง: <code>{requestId}</code>
-          </Typography>
-        )}
+        {/* requestId ให้ผู้ใช้ส่งต่อให้ทีม support ได้ และใช้ค้นหา log ฝั่ง server (INTERVIEW ข้อ 22)
+            หลัง retry หลายครั้ง ค่านี้คือ id ของ request "ครั้งสุดท้าย" ที่ล้ม */}
+        {requestId && <RequestId id={requestId} />}
       </Stack>
     </Alert>
+  )
+}
+
+function RequestId({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Typography variant="caption" component="span">
+        รหัสอ้างอิง: <code>{id}</code>
+      </Typography>
+      <Button
+        size="small"
+        color="inherit"
+        sx={{ minWidth: 0, py: 0, fontSize: 12 }}
+        aria-label={`คัดลอกรหัสอ้างอิง ${id}`}
+        onClick={() => {
+          // clipboard ใช้ได้เฉพาะ https / localhost · ถ้าไม่ได้ ผู้ใช้ยังเลือกข้อความเองได้
+          navigator.clipboard?.writeText(id).then(
+            () => setCopied(true),
+            () => setCopied(false),
+          )
+        }}
+      >
+        {copied ? 'คัดลอกแล้ว' : 'คัดลอก'}
+      </Button>
+    </Stack>
   )
 }

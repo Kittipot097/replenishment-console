@@ -4,8 +4,13 @@
 //   localStorage.setItem('mock.errorRate', '0.5')
 //   localStorage.setItem('mock.tokenTtlSec', '20')
 //   localStorage.setItem('mock.searchRace', 'true')
+//   localStorage.setItem('mock.forceError', '503')   ← ลบออกด้วย removeItem เพื่อปิด
 
 export type LatencyMode = '0' | 'random' | 'slow'
+
+/** error ที่บังคับให้เกิดทุกครั้ง · 'network' = ส่งไม่ถึงเซิร์ฟเวอร์ (fetch throw TypeError) */
+export const FORCED_ERRORS = ['400', '403', '404', '429', '500', '503', 'network'] as const
+export type ForcedError = (typeof FORCED_ERRORS)[number]
 
 export interface MockConfig {
   latency: LatencyMode
@@ -16,6 +21,11 @@ export interface MockConfig {
    * พิมพ์ "S" → "SK" → "SKU" request ของคำที่พิมพ์ก่อนจะกลับมาทีหลัง ทับผลของคำล่าสุดได้ถ้าโค้ดไม่ป้องกัน
    */
   searchRace: boolean
+  /**
+   * บังคับให้ทุก endpoint ที่ต้อง login ตอบ error ชนิดนี้ (สัปดาห์ 1 วัน 4) · null = ปิด
+   * ไม่มีผลกับ /api/auth/* จึงยัง login ได้ตามปกติ
+   */
+  forceError: ForcedError | null
 }
 
 export const DEFAULT_CONFIG: MockConfig = {
@@ -23,6 +33,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   errorRate: 0,
   tokenTtlSec: 15 * 60,
   searchRace: false,
+  forceError: null,
 }
 
 /** ใช้ใน test (Node ไม่มี localStorage จริง) */
@@ -48,6 +59,7 @@ export function getMockConfig(): MockConfig {
     errorRate: Number.isFinite(errorRate) && errorRate >= 0 && errorRate <= 1 ? errorRate : DEFAULT_CONFIG.errorRate,
     tokenTtlSec: Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_CONFIG.tokenTtlSec,
     searchRace: read('mock.searchRace') === 'true',
+    forceError: FORCED_ERRORS.find((e) => e === read('mock.forceError')) ?? null,
     ...override,
   }
 }

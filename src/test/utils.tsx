@@ -30,9 +30,12 @@ export function renderWithClient(ui: ReactElement, options?: RenderOptions) {
 /**
  * render แอปทั้งตัวผ่าน router จริง โดยเริ่มที่ URL ที่กำหนด
  * ใช้ memory history (ไม่แตะ URL จริงของ jsdom) และคืน router มาให้ test อ่าน URL หรือสั่ง back/forward ได้
+ * ส่ง queryClient เองได้ เช่น test ของนโยบาย retry ที่ต้องใช้ค่าจริงของแอป (createQueryClient) แทน retry: false
  */
-export async function renderRoute(url: string) {
-  const queryClient = createTestQueryClient()
+export async function renderRoute(
+  url: string,
+  { queryClient = createTestQueryClient() }: { queryClient?: QueryClient } = {},
+) {
   const history = createMemoryHistory({ initialEntries: [url] })
   const router = createAppRouter({ queryClient, history })
   const result = render(

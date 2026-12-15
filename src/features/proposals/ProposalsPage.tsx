@@ -1,7 +1,8 @@
-// สัปดาห์ 1 วัน 1–2: หน้า Proposals
+// สัปดาห์ 1 วัน 1–4: หน้า Proposals
 // วัน 1: useQuery + 4 สถานะ
 // วัน 2: page / pageSize / ฟิลเตอร์อยู่ใน URL (URL คือ state เพียงที่เดียว ไม่มี useState ซ้ำ) + keepPreviousData
 // วัน 3: ค้นหาระหว่างพิมพ์ (debounce) · ไม่มีโค้ดกัน race condition ในไฟล์นี้เลย เพราะ query key + signal จัดการให้ (ดู docs/notes/week1-day3.md)
+// วัน 4: โหลดไม่ได้เลย → throwOnError ส่งไปให้ QueryBoundary ที่ครอบเฉพาะส่วนผลลัพธ์ · ฟิลเตอร์และเมนูยังใช้ได้
 
 import {
   Box,
@@ -19,14 +20,17 @@ import {
   Typography,
   Button,
 } from '@mui/material'
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { hashKey, keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { useState } from 'react'
 import { proposalListQuery } from '../../api/proposals'
+import { proposalKeys } from '../../api/queryKeys'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
+import { QueryBoundary } from '../../components/QueryBoundary'
 import { StatusChip } from '../../components/StatusChip'
 import type { OrderProposal, Paginated } from '../../domain/types'
+import { ErrorLab } from './ErrorLab'
 import { ProposalFilterBar } from './ProposalFilterBar'
 import { QueryLab } from './QueryLab'
 import { hasActiveFilters, PAGE_SIZES, toProposalFilters, type ProposalSearch } from './search'
@@ -40,13 +44,6 @@ export function ProposalsPage() {
 
   // เฉพาะไว้ทดลอง: ปรับ staleTime ของหน้านี้จาก QueryLab
   const [staleTime, setStaleTime] = useState(0)
-  const query = useQuery({
-    ...proposalListQuery(toProposalFilters(search)),
-    staleTime,
-    // เปลี่ยนหน้าหรือฟิลเตอร์ = key ใหม่ = ยังไม่มีข้อมูล ถ้าไม่ใส่ตัวนี้ตารางจะหายไปเป็น skeleton ทุกครั้ง (กระพริบ)
-    // keepPreviousData: แสดงข้อมูลของ key ก่อนหน้าไว้ระหว่างรอ และตั้ง isPlaceholderData = true
-    placeholderData: keepPreviousData,
-  })
 
   /**
    * เปลี่ยน search params = navigate ไป URL ใหม่ (push เข้า history จึงกด back ได้)
@@ -56,38 +53,65 @@ export function ProposalsPage() {
     const keepPage = Object.keys(patch).length === 1 && 'page' in patch
     void navigate({ search: (prev) => ({ ...prev, ...patch, ...(!keepPage && { page: 1 }) }), replace })
   }
+  // search: {} → ทุกค่ากลับเป็นค่าเริ่มต้น (stripSearchParams จะเอาออกจาก URL ให้)
+  const resetFilters = () => void navigate({ search: {} })
+
+  return (
+    <Stack spacing={2}>
+      <Typography variant="h5" component="h1">
+        ใบเสนอสั่งของ (Proposals)
+      </Typography>
+
+      <ProposalFilterBar value={search} onChange={updateSearch} onReset={resetFilters} />
+
+      {import.meta.env.DEV && <ErrorLab />}
+
+      {/* boundary ครอบเฉพาะส่วนผลลัพธ์ ไม่ครอบทั้งหน้า: ถ้าโหลดไม่ได้ ผู้ใช้ยังเปลี่ยนฟิลเตอร์หรือกด back ได้
+          resetKeys = query key → ผู้ใช้เปลี่ยนฟิลเตอร์หรือหน้า = ข้อมูลชุดใหม่ ลองโหลดใหม่เองโดยไม่ต้องกดปุ่ม */}
+      <QueryBoundary resetKeys={[hashKey(proposalKeys.list(toProposalFilters(search)))]}>
+        <ProposalsResults
+          search={search}
+          staleTime={staleTime}
+          onStaleTimeChange={setStaleTime}
+          onPageChange={(page) => updateSearch({ page })}
+          onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
+          onResetFilters={resetFilters}
+        />
+      </QueryBoundary>
+    </Stack>
+  )
+}
+
+interface ResultsProps extends Omit<BodyProps, 'query'> {
+  staleTime: number
+  onStaleTimeChange: (ms: number) => void
+}
+
+/** ส่วนที่ใช้ข้อมูลจาก useQuery ทั้งหมด ต้องอยู่ "ใน" QueryBoundary เพราะ throwOnError จะ throw ระหว่าง render ของ component นี้ */
+function ProposalsResults({ search, staleTime, onStaleTimeChange, ...bodyProps }: ResultsProps) {
+  const query = useQuery({
+    ...proposalListQuery(toProposalFilters(search)),
+    staleTime,
+    // เปลี่ยนหน้าหรือฟิลเตอร์ = key ใหม่ = ยังไม่มีข้อมูล ถ้าไม่ใส่ตัวนี้ตารางจะหายไปเป็น skeleton ทุกครั้ง (กระพริบ)
+    // keepPreviousData: แสดงข้อมูลของ key ก่อนหน้าไว้ระหว่างรอ และตั้ง isPlaceholderData = true
+    placeholderData: keepPreviousData,
+    // throw ไปให้ boundary เฉพาะเมื่อ key นี้ "ไม่มีข้อมูลจริงเลย" (โหลดครั้งแรกล้ม)
+    // ถ้ามีข้อมูลแล้วแต่รีเฟรชเบื้องหลังล้ม ไม่ throw → แสดงข้อมูลเดิม + แถบเตือน (ข้อ 4 ของ ProposalsBody)
+    // throw หลัง retry ครบแล้วเท่านั้น (ระหว่าง retry ยัง isPending และแสดง skeleton)
+    throwOnError: (_error, q) => q.state.data === undefined,
+  })
 
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / search.pageSize)) : null
 
   return (
     <Stack spacing={2}>
-      <Box>
-        <Typography variant="h5" component="h1">
-          ใบเสนอสั่งของ (Proposals)
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {query.data && totalPages
-            ? `พบ ${query.data.total.toLocaleString()} รายการ · หน้า ${search.page} จาก ${totalPages.toLocaleString()}`
-            : ' '}
-        </Typography>
-      </Box>
-
-      <ProposalFilterBar
-        value={search}
-        onChange={updateSearch}
-        // search: {} → ทุกค่ากลับเป็นค่าเริ่มต้น (stripSearchParams จะเอาออกจาก URL ให้)
-        onReset={() => void navigate({ search: {} })}
-      />
-
-      <QueryLab query={query} staleTime={staleTime} onStaleTimeChange={setStaleTime} />
-
-      <ProposalsBody
-        query={query}
-        search={search}
-        onPageChange={(page) => updateSearch({ page })}
-        onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
-        onResetFilters={() => void navigate({ search: {} })}
-      />
+      <Typography variant="body2" color="text.secondary">
+        {query.data && totalPages
+          ? `พบ ${query.data.total.toLocaleString()} รายการ · หน้า ${search.page} จาก ${totalPages.toLocaleString()}`
+          : ' '}
+      </Typography>
+      <QueryLab query={query} staleTime={staleTime} onStaleTimeChange={onStaleTimeChange} />
+      <ProposalsBody query={query} search={search} {...bodyProps} />
     </Stack>
   )
 }
@@ -105,7 +129,8 @@ function ProposalsBody({ query, search, onPageChange, onPageSizeChange, onResetF
   // 1) loading ครั้งแรก: ยังไม่มีข้อมูลใน cache เลย (ครั้งต่อไปจะมี placeholder จาก keepPreviousData)
   if (query.isPending) return <TableSkeleton />
 
-  // 2) error และไม่มีข้อมูลให้แสดง
+  // 2) error และไม่มีข้อมูลให้แสดง · ปกติไม่มาถึงตรงนี้ เพราะ throwOnError ส่งไปให้ QueryBoundary แล้ว
+  //    เหลือไว้เป็นทางสำรอง (ถ้าใครเอา throwOnError ออก) และให้ TypeScript รู้ว่าด้านล่าง data ไม่ใช่ undefined
   if (!query.data) return <ErrorState error={query.error} onRetry={() => query.refetch()} />
 
   const { items, total } = query.data

@@ -47,6 +47,7 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 - `mock.errorRate` = `0`–`1`
 - `mock.tokenTtlSec` = จำนวนวินาทีก่อน token หมดอายุ
 - `mock.searchRace` = `"true"` ทำให้ `GET /api/proposals` ที่มี `search` **ยิ่งคำสั้นยิ่งตอบช้า** (`max(400, 1900 − ความยาว × 300)` ms) คำเก่าที่พิมพ์ก่อนจึงตอบกลับทีหลังคำใหม่เสมอ ใช้ฝึก race condition (มีสวิตช์ให้ในหน้า Race Lab)
+- `mock.forceError` = `"400" | "403" | "404" | "429" | "500" | "503" | "network"` บังคับให้ทุก endpoint ที่ต้อง login ตอบ error ชนิดนั้น**ทุกครั้ง** (`/api/auth/*` ไม่โดน จึงยัง login ได้) · `network` = ปิด connection โดยไม่ตอบ (fetch throw `TypeError`) · `429` ส่ง `Retry-After: 2` · ลบ key ออกเพื่อปิด (มีตัวเลือกให้ในแผง Error lab หน้า Proposals)
 
 ## Endpoints
 
