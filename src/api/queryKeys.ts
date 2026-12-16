@@ -43,3 +43,12 @@ export const proposalMutationKeys = {
   decide: () => [...proposalMutationKeys.all, 'decide'] as const,
   bulkApprove: () => [...proposalMutationKeys.all, 'bulk-approve'] as const,
 }
+
+/**
+ * exception (สัปดาห์ 2 วัน 3) · หน้า "All exceptions" โหลดทั้ง 50,000 แถวครั้งเดียวแล้วกรอง/เรียงฝั่ง client
+ * ตัวกรองจึง "ไม่อยู่ใน key": เปลี่ยนตัวกรองแล้วต้องไม่ยิง request ใหม่ (ต่างจาก proposalKeys.list ที่ตัวกรองคือส่วนหนึ่งของ key)
+ */
+export const exceptionKeys = {
+  all: ['exceptions'] as const,
+  everything: () => [...exceptionKeys.all, 'everything'] as const,
+}

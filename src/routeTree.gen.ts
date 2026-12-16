@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ExceptionsRouteImport } from './routes/exceptions'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RaceLabRouteImport } from './routes/race-lab'
@@ -17,6 +18,11 @@ import { Route as RaceLabRouteImport } from './routes/race-lab'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExceptionsRoute = ExceptionsRouteImport.update({
+  id: '/exceptions',
+  path: '/exceptions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlaygroundRoute = PlaygroundRouteImport.update({
@@ -37,12 +43,14 @@ const RaceLabRoute = RaceLabRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
@@ -50,20 +58,28 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/playground' | '/proposals' | '/race-lab'
+  fullPaths: '/' | '/exceptions' | '/playground' | '/proposals' | '/race-lab'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/playground' | '/proposals' | '/race-lab'
-  id: '__root__' | '/' | '/playground' | '/proposals' | '/race-lab'
+  to: '/' | '/exceptions' | '/playground' | '/proposals' | '/race-lab'
+  id:
+    | '__root__'
+    | '/'
+    | '/exceptions'
+    | '/playground'
+    | '/proposals'
+    | '/race-lab'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ExceptionsRoute: typeof ExceptionsRoute
   PlaygroundRoute: typeof PlaygroundRoute
   ProposalsRoute: typeof ProposalsRoute
   RaceLabRoute: typeof RaceLabRoute
@@ -76,6 +92,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exceptions': {
+      id: '/exceptions'
+      path: '/exceptions'
+      fullPath: '/exceptions'
+      preLoaderRoute: typeof ExceptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/playground': {
@@ -104,6 +127,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ExceptionsRoute: ExceptionsRoute,
   PlaygroundRoute: PlaygroundRoute,
   ProposalsRoute: ProposalsRoute,
   RaceLabRoute: RaceLabRoute,
