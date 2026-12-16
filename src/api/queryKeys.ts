@@ -52,3 +52,12 @@ export const exceptionKeys = {
   all: ['exceptions'] as const,
   everything: () => [...exceptionKeys.all, 'everything'] as const,
 }
+
+/** parameter (สัปดาห์ 2 วัน 4) · หนึ่งรายการต่อคู่ SKU × สาขา */
+export const parameterKeys = {
+  all: ['parameters'] as const,
+  lists: () => [...parameterKeys.all, 'list'] as const,
+  list: (filters: { missing: boolean; pageSize: number }) => [...parameterKeys.lists(), filters] as const,
+  details: () => [...parameterKeys.all, 'detail'] as const,
+  detail: (sku: string, locationId: string) => [...parameterKeys.details(), sku, locationId] as const,
+}

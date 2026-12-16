@@ -39,6 +39,9 @@ function RootLayout() {
             <NavButton to="/exceptions" activeProps={{ variant: 'outlined' }}>
               Exceptions
             </NavButton>
+            <NavButton to="/parameters" activeProps={{ variant: 'outlined' }}>
+              Parameters
+            </NavButton>
             <NavButton to="/race-lab" activeProps={{ variant: 'outlined' }}>
               Race Lab
             </NavButton>

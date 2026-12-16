@@ -14,6 +14,8 @@ import { Route as ExceptionsRouteImport } from './routes/exceptions'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RaceLabRouteImport } from './routes/race-lab'
+import { Route as ParametersIndexRouteImport } from './routes/parameters.index'
+import { Route as ParametersSkuLocationIdRouteImport } from './routes/parameters.$sku.$locationId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,16 @@ const RaceLabRoute = RaceLabRouteImport.update({
   path: '/race-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ParametersIndexRoute = ParametersIndexRouteImport.update({
+  id: '/parameters/',
+  path: '/parameters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParametersSkuLocationIdRoute = ParametersSkuLocationIdRouteImport.update({
+  id: '/parameters/$sku/$locationId',
+  path: '/parameters/$sku/$locationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +59,8 @@ export interface FileRoutesByFullPath {
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
+  '/parameters/': typeof ParametersIndexRoute
+  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +68,8 @@ export interface FileRoutesByTo {
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
+  '/parameters': typeof ParametersIndexRoute
+  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,12 +78,28 @@ export interface FileRoutesById {
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
   '/race-lab': typeof RaceLabRoute
+  '/parameters/': typeof ParametersIndexRoute
+  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/exceptions' | '/playground' | '/proposals' | '/race-lab'
+  fullPaths:
+    | '/'
+    | '/exceptions'
+    | '/playground'
+    | '/proposals'
+    | '/race-lab'
+    | '/parameters/'
+    | '/parameters/$sku/$locationId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/exceptions' | '/playground' | '/proposals' | '/race-lab'
+  to:
+    | '/'
+    | '/exceptions'
+    | '/playground'
+    | '/proposals'
+    | '/race-lab'
+    | '/parameters'
+    | '/parameters/$sku/$locationId'
   id:
     | '__root__'
     | '/'
@@ -75,6 +107,8 @@ export interface FileRouteTypes {
     | '/playground'
     | '/proposals'
     | '/race-lab'
+    | '/parameters/'
+    | '/parameters/$sku/$locationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -83,6 +117,8 @@ export interface RootRouteChildren {
   PlaygroundRoute: typeof PlaygroundRoute
   ProposalsRoute: typeof ProposalsRoute
   RaceLabRoute: typeof RaceLabRoute
+  ParametersIndexRoute: typeof ParametersIndexRoute
+  ParametersSkuLocationIdRoute: typeof ParametersSkuLocationIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -122,6 +158,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RaceLabRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/parameters/': {
+      id: '/parameters/'
+      path: '/parameters'
+      fullPath: '/parameters/'
+      preLoaderRoute: typeof ParametersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parameters/$sku/$locationId': {
+      id: '/parameters/$sku/$locationId'
+      path: '/parameters/$sku/$locationId'
+      fullPath: '/parameters/$sku/$locationId'
+      preLoaderRoute: typeof ParametersSkuLocationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -131,6 +181,8 @@ const rootRouteChildren: RootRouteChildren = {
   PlaygroundRoute: PlaygroundRoute,
   ProposalsRoute: ProposalsRoute,
   RaceLabRoute: RaceLabRoute,
+  ParametersIndexRoute: ParametersIndexRoute,
+  ParametersSkuLocationIdRoute: ParametersSkuLocationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
