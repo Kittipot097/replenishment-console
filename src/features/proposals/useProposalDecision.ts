@@ -12,17 +12,29 @@
 import { useMutation, useMutationState, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { decideProposal, type Decision } from '../../api/proposals'
-import { proposalKeys } from '../../api/queryKeys'
+import { proposalKeys, proposalMutationKeys } from '../../api/queryKeys'
 import { PROPOSAL_TRANSITIONS } from '../../domain/replenishment'
 import type { OrderProposal, Paginated, ProposalStatus } from '../../domain/types'
 
-/** key ของ mutation ใช้นับว่ามีคำสั่งค้างอยู่กี่ตัว และหาว่าแถวไหนกำลังบันทึก */
-export const decisionMutationKey = [...proposalKeys.all, 'decide'] as const
+/** key ของ mutation ใช้หาว่าแถวไหนกำลังบันทึก */
+export const decisionMutationKey = proposalMutationKeys.decide()
+
+/**
+ * โหลด list ใหม่เมื่อคำสั่งนี้เป็นคำสั่งสุดท้ายที่ยังค้างอยู่ (นับทุกชนิด: อนุมัติทีละแถว + อนุมัติหลายรายการ)
+ * ถ้ายังมีคำสั่งอื่นค้าง (นับตัวเองด้วย จึงเทียบกับ 1) → ยังไม่โหลด
+ * ถ้าโหลดตอนนี้ list จะได้สถานะเก่าของแถวที่ยังไม่เสร็จ แล้วกระพริบกลับเป็นรออนุมัติชั่วขณะ
+ * return promise → mutation ยังเป็น pending จนกว่า list ใหม่จะมา ตัวบอก "กำลังบันทึก" จึงไม่หายก่อนข้อมูลจริงมา
+ * (สัปดาห์ 2 วัน 2: ขยายจาก "เฉพาะ decide" เป็น prefix ของทุกคำสั่ง เมื่อมี bulk approve เพิ่มเข้ามา)
+ */
+export function invalidateAfterLastWrite(queryClient: QueryClient) {
+  if (queryClient.isMutating({ mutationKey: proposalMutationKeys.all }) > 1) return
+  return queryClient.invalidateQueries({ queryKey: proposalKeys.lists() })
+}
 
 type ListData = Paginated<OrderProposal>
 
 /** แก้ proposal ตัวหนึ่งในทุก list ที่อยู่ใน cache (หน้า/ฟิลเตอร์ไหนก็ได้ที่มีแถวนี้อยู่) */
-function updateInLists(queryClient: QueryClient, id: string, update: (p: OrderProposal) => OrderProposal) {
+export function updateInLists(queryClient: QueryClient, id: string, update: (p: OrderProposal) => OrderProposal) {
   queryClient.setQueriesData<ListData>({ queryKey: proposalKeys.lists() }, (old) => {
     // คืน object เดิมถ้าไม่มีแถวนี้ → Query รู้ว่าไม่มีอะไรเปลี่ยน ไม่ต้อง render list นั้นใหม่
     if (!old?.items.some((p) => p.id === id)) return old
@@ -86,13 +98,7 @@ export function useProposalDecision() {
       setFailures((list) => [...list.filter((f) => f.decision.id !== d.id), { error, decision: d, revertedTo }])
     },
 
-    onSettled: () => {
-      // ยังมีคำสั่งอื่นค้างอยู่ (นับตัวเองด้วย จึงเทียบกับ 1) → ยังไม่โหลดใหม่
-      // ถ้าโหลดตอนนี้ list จะได้สถานะเก่าของแถวที่ยังไม่เสร็จ แล้วกระพริบกลับเป็นรออนุมัติชั่วขณะ
-      if (queryClient.isMutating({ mutationKey: decisionMutationKey }) > 1) return
-      // return promise → mutation ยังเป็น pending จนกว่า list ใหม่จะมา ตัวบอก "กำลังบันทึก" จึงไม่หายก่อนข้อมูลจริงมา
-      return queryClient.invalidateQueries({ queryKey: proposalKeys.lists() })
-    },
+    onSettled: () => invalidateAfterLastWrite(queryClient),
   })
 
   // แถวไหนกำลังบันทึกอยู่ (อ่านจาก MutationCache ได้ทุกคำสั่ง ไม่ใช่แค่คำสั่งล่าสุดของ useMutation ตัวนี้)

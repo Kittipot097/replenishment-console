@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { render, screen, type RenderOptions } from '@testing-library/react'
+import { render, screen, within, type RenderOptions } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import type { Role } from '../domain/types'
 import { setSession } from '../features/session/session'
@@ -72,4 +72,19 @@ export function createGate() {
   let open!: () => void
   const promise = new Promise<void>((resolve) => (open = resolve))
   return { promise, open }
+}
+
+/**
+ * ข้อความในคอลัมน์ `label` ของทุกแถว ตามลำดับบนจอ
+ * หาตำแหน่งจากหัวคอลัมน์ ไม่ใช่ td ตัวที่ n: ลำดับคอลัมน์เปลี่ยนได้ (ปักหมุด SKU, คอลัมน์เลือกแถว, ผู้ใช้ซ่อนคอลัมน์)
+ * (สัปดาห์ 2 วัน 2: ปักหมุด SKU แล้ว test 3 ตัวที่อ่าน td แรกเป็น ID ล้มพร้อมกัน)
+ */
+export function columnTexts(table: HTMLElement, label: string) {
+  const headers = within(table).getAllByRole('columnheader')
+  const index = headers.findIndex((h) => h.textContent?.startsWith(label))
+  if (index < 0) throw new Error(`ไม่พบคอลัมน์ ${label}`)
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.querySelectorAll('td')[index]?.textContent ?? '')
 }

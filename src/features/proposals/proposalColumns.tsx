@@ -1,16 +1,21 @@
 // สัปดาห์ 2 วัน 1: นิยามคอลัมน์ของตาราง Proposals ด้วย TanStack Table v9
+// สัปดาห์ 2 วัน 2: คอลัมน์เลือกแถว · ความกว้างของแต่ละคอลัมน์ · คอลัมน์ไหนซ่อน/ปรับความกว้างได้
 //
 // แยกไว้นอก component เพราะ features และ columns ต้อง "คงที่" (reference เดิมทุก render)
 // ถ้าสร้างใหม่ใน render ตารางจะคำนวณ row model ใหม่ทุกครั้ง และบางกรณีวน render ไม่จบ
 // สิ่งที่เปลี่ยนตามผู้ใช้ (สิทธิ์ ปุ่ม แถวที่กำลังบันทึก) ส่งผ่าน `meta` ของตาราง ไม่ใช่สร้างคอลัมน์ใหม่
 
-import { Button, CircularProgress, Stack } from '@mui/material'
+import { Button, Checkbox, CircularProgress, Stack } from '@mui/material'
 import {
   columnFilteringFeature,
+  columnPinningFeature,
+  columnResizingFeature,
+  columnSizingFeature,
   columnVisibilityFeature,
   createColumnHelper,
   metaHelper,
   rowPaginationFeature,
+  rowSelectionFeature,
   rowSortingFeature,
   tableFeatures,
 } from '@tanstack/react-table'
@@ -48,6 +53,11 @@ export const proposalTableFeatures = tableFeatures({
   columnFilteringFeature,
   rowPaginationFeature,
   columnVisibilityFeature,
+  // วัน 2: แต่ละ feature คือ state ชิ้นหนึ่ง + API ที่อ่าน/เขียน state นั้น ตารางยังไม่วาดอะไรให้เลย (headless)
+  rowSelectionFeature, // state: { [rowId]: true }
+  columnPinningFeature, // state: { start: [...ids], end: [...ids] } → เรียงลำดับคอลัมน์ + คำนวณระยะ sticky
+  columnSizingFeature, // state: { [columnId]: px }
+  columnResizingFeature, // state ชั่วคราวระหว่างลาก (ต้องมี columnSizingFeature ก่อน)
   tableMeta: metaHelper<ProposalTableMeta>(),
   columnMeta: metaHelper<ProposalColumnMeta>(),
 })
@@ -64,18 +74,60 @@ const right = { meta: { align: 'right' } } as const
 const descFirst = { sortDescFirst: true } as const
 
 /**
+ * ค่าเริ่มต้นของทุกคอลัมน์ (ส่งเป็น defaultColumn ของตาราง)
+ * size เป็นตัวเลข px เสมอ (ไม่รับ '20%' หรือ 'auto') เพราะต้องเอาไปบวกกันหาตำแหน่งของคอลัมน์ที่ปักหมุด
+ * min/max: กันลากจนคอลัมน์หาย หรือกว้างจนต้องเลื่อนหาคอลัมน์อื่น · ค่าที่จำไว้เกินช่วงนี้ getSize() บีบให้เอง
+ */
+export const defaultProposalColumn = { enableSorting: false, size: 110, minSize: 60, maxSize: 480 } as const
+
+/** คอลัมน์ที่ปักหมุดไว้ซ้าย (ลำดับในนี้ = ลำดับบนจอ) */
+export const PINNED_START = ['select', 'sku'] as const
+
+/**
  * helper.columns([...]) เก็บ type ของแต่ละคอลัมน์ไว้แยกกัน:
  * accessor('onHand') → getValue() เป็น number · accessor('finalQty') → number | null
  * accessor('onHnad') (พิมพ์ผิด) → TypeScript ฟ้องทันที
  *
- * enableSorting: ปิดเป็นค่าเริ่มต้นที่ตาราง (defaultColumn ใน ProposalsPage) แล้วเปิดเฉพาะคอลัมน์ใน SORT_FIELDS
+ * enableSorting: ปิดเป็นค่าเริ่มต้นที่ตาราง (defaultProposalColumn) แล้วเปิดเฉพาะคอลัมน์ใน SORT_FIELDS
  * test ใน ProposalsPage.table.test.tsx ตรวจว่าทุกคอลัมน์ที่กดเรียงได้ เซิร์ฟเวอร์เรียงให้จริง
  */
 export const proposalColumns = helper.columns([
-  helper.accessor('id', { header: 'ID' }),
-  helper.accessor('sku', { header: 'SKU', enableSorting: true }),
-  helper.accessor('productName', { header: 'สินค้า' }),
-  helper.accessor('locationId', { header: 'สาขา', enableSorting: true }),
+  // เลือกแถว: แสดงเฉพาะผู้ที่อนุมัติได้ (columnVisibility ใน ProposalTable) · เลือกได้เฉพาะแถวที่อนุมัติได้ (enableRowSelection)
+  helper.display({
+    id: 'select',
+    // minSize ต้องใส่ด้วย: defaultColumn มี minSize 60 แล้ว getSize() บีบ 48 เป็น 60 ให้เงียบๆ (test ปักหมุดจับได้)
+    size: 48,
+    minSize: 48,
+    enableHiding: false,
+    enableResizing: false,
+    header: ({ table }) => (
+      <Checkbox
+        size="small"
+        checked={table.getIsAllPageRowsSelected()}
+        indeterminate={table.getIsSomePageRowsSelected()}
+        onChange={table.getToggleAllPageRowsSelectedHandler()}
+        disabled={!table.getRowModel().rows.some((r) => r.getCanSelect())}
+        slotProps={{ input: { 'aria-label': 'เลือกทุกแถวที่อนุมัติได้ในหน้านี้' } }}
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        size="small"
+        checked={row.getIsSelected()}
+        // แถวที่อนุมัติไม่ได้: disabled (ไม่ใช่ซ่อน) ให้เห็นว่ามีช่องแต่เลือกไม่ได้ · ปุ่ม disabled ไม่อยู่ในลำดับ Tab
+        disabled={!row.getCanSelect()}
+        // ต้องใช้ handler ของตาราง ไม่ใช่ row.toggleSelected(e.target.checked):
+        // handler อ่าน shiftKey จาก event แล้วเลือกเป็นช่วงจากแถวที่คลิกล่าสุด (React ส่ง click event ต้นทางมาใน nativeEvent)
+        onChange={row.getToggleSelectedHandler()}
+        slotProps={{ input: { 'aria-label': `เลือก ${row.original.id}` } }}
+      />
+    ),
+  }),
+  // ปักหมุดไว้ซ้าย (ProposalTable) จึงห้ามซ่อน ไม่อย่างนั้นเลื่อนแนวนอนแล้วไม่รู้ว่าแถวไหนเป็นสินค้าอะไร
+  helper.accessor('sku', { header: 'SKU', enableSorting: true, enableHiding: false, size: 130 }),
+  helper.accessor('id', { header: 'ID', size: 120 }),
+  helper.accessor('productName', { header: 'สินค้า', size: 220 }),
+  helper.accessor('locationId', { header: 'สาขา', enableSorting: true, size: 100 }),
   helper.accessor('onHand', {
     header: 'คงเหลือ',
     ...descFirst,
@@ -109,12 +161,14 @@ export const proposalColumns = helper.columns([
   }),
   helper.accessor('createdAt', {
     header: 'สร้างเมื่อ',
+    size: 130,
     ...descFirst,
     cell: (info) => DATE.format(new Date(info.getValue())),
     enableSorting: true,
   }),
   helper.accessor('status', {
     header: 'สถานะ',
+    size: 170,
     cell: ({ row, table }) => (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <StatusChip status={row.original.status} />
@@ -129,6 +183,10 @@ export const proposalColumns = helper.columns([
   helper.display({
     id: 'actions',
     header: 'การดำเนินการ',
+    size: 190,
+    // แสดงตามสิทธิ์ ไม่ใช่ตามความชอบ → ผู้ใช้ซ่อนเองไม่ได้ · ปุ่มกว้างคงที่ ปรับความกว้างไม่มีประโยชน์
+    enableHiding: false,
+    enableResizing: false,
     cell: ({ row, table }) => {
       const meta = table.options.meta
       const actions = meta?.actions
@@ -166,3 +224,15 @@ export const proposalColumns = helper.columns([
     },
   }),
 ])
+
+/**
+ * คอลัมน์ไหนผู้ใช้ซ่อน / ปรับความกว้างได้ (ใช้กรองค่าที่อ่านจาก localStorage ใน columnPrefs.ts)
+ * id ของคอลัมน์ = id ที่ตั้งเอง หรือชื่อฟิลด์ของ accessor ('sku')
+ */
+type ColumnRuleFields = { id?: string; accessorKey?: string; enableHiding?: boolean; enableResizing?: boolean }
+const defs = proposalColumns as readonly ColumnRuleFields[]
+const idOf = (c: ColumnRuleFields) => c.id ?? c.accessorKey ?? ''
+export const COLUMN_RULES = {
+  hideable: defs.filter((c) => c.enableHiding !== false).map(idOf),
+  resizable: defs.filter((c) => c.enableResizing !== false).map(idOf),
+}

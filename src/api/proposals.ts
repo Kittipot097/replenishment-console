@@ -38,3 +38,15 @@ export function decideProposal(d: Decision) {
     body: d.action === 'reject' ? { reason: d.reason } : undefined,
   })
 }
+
+// ---------- อนุมัติหลายรายการ (สัปดาห์ 2 วัน 2) ----------
+
+export interface BulkApproveResult {
+  succeeded: string[]
+  /** HTTP 200 แม้บางรายการล้ม · ต้องอ่าน failed ทุกครั้ง ไม่ใช่ดูแค่ว่า request สำเร็จหรือไม่ */
+  failed: { id: string; error: { code: string; message: string } }[]
+}
+
+export function bulkApprove(ids: string[]) {
+  return apiFetch<BulkApproveResult>('/api/proposals/bulk-approve', { method: 'POST', body: { ids } })
+}

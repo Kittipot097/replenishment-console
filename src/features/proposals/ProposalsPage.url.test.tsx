@@ -1,12 +1,12 @@
 // สัปดาห์ 1 วัน 2: URL เป็น state ของหน้า
 // เกณฑ์ผ่านของสัปดาห์ 1: "กด back/forward ในเบราว์เซอร์แล้วฟิลเตอร์กับหน้าที่อยู่กลับมาถูกต้อง"
 
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
-import { currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
+import { columnTexts, currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
 
 /** ดัก request ที่หน้ายิงไป /api/proposals เพื่อตรวจว่า URL ของหน้าแปลงเป็น query ของ API ถูกต้อง */
 function spyProposalRequests() {
@@ -19,10 +19,7 @@ function spyProposalRequests() {
 }
 
 const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
-const firstRowId = async () =>
-  within(await table())
-    .getAllByRole('row')[1]
-    .querySelector('td')?.textContent
+const firstRowId = async () => columnTexts(await table(), 'ID')[0]
 
 beforeEach(() => loginAs('viewer'))
 afterEach(() => {

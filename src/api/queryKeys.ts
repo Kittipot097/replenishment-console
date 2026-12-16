@@ -32,3 +32,14 @@ export const proposalKeys = {
   details: () => [...proposalKeys.all, 'detail'] as const,
   detail: (id: string) => [...proposalKeys.details(), id] as const,
 }
+
+/**
+ * mutation key ของคำสั่งที่เปลี่ยน proposal (แยกจาก query key: อยู่คนละ cache กัน ชื่อซ้ำกันได้)
+ * ทุกคำสั่งอยู่ใต้ prefix เดียวกัน → isMutating({ mutationKey: proposalMutationKeys.all }) นับได้ทุกชนิดพร้อมกัน
+ * ใช้ตัดสินว่า "คำสั่งสุดท้ายเสร็จแล้วหรือยัง" ก่อนโหลด list ใหม่ (ดู invalidateAfterLastWrite)
+ */
+export const proposalMutationKeys = {
+  all: [...proposalKeys.all, 'write'] as const,
+  decide: () => [...proposalMutationKeys.all, 'decide'] as const,
+  bulkApprove: () => [...proposalMutationKeys.all, 'bulk-approve'] as const,
+}

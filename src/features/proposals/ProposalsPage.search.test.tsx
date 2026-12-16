@@ -1,19 +1,16 @@
 // สัปดาห์ 1 วัน 3: ค้นหาระหว่างพิมพ์ + race condition
 // เกณฑ์ผ่านของสัปดาห์ 1: "พิมพ์ค้นหาเร็วๆ แล้วผลลัพธ์ตรงกับคำล่าสุดเสมอ"
 
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
-import { createGate, currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
+import { columnTexts, createGate, currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
 
 const searchBox = () => screen.getByRole('searchbox', { name: 'ค้นหา SKU หรือชื่อสินค้า' })
 const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
-const firstRowId = async () =>
-  within(await table())
-    .getAllByRole('row')[1]
-    .querySelector('td')?.textContent
+const firstRowId = async () => columnTexts(await table(), 'ID')[0]
 
 /** ดักคำค้นของทุก request ที่ไป /api/proposals */
 function spySearchTerms() {
