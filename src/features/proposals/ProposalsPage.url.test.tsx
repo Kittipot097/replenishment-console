@@ -81,7 +81,7 @@ describe('Proposals: state ใน URL', () => {
     await table()
 
     expect(currentSearch(router)).toMatchObject({ page: 1, pageSize: 50, status: [] })
-    expect(Object.fromEntries(calls.at(-1)!)).toEqual({ page: '1', pageSize: '50' })
+    expect(Object.fromEntries(calls.at(-1)!)).toEqual({ page: '1', pageSize: '50', sort: 'createdAt:desc' })
   })
 
   it('ค่าเริ่มต้นไม่ปรากฏใน URL (stripSearchParams)', async () => {

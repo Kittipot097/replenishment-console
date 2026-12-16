@@ -4,10 +4,10 @@
 // วัน 3: ค้นหาระหว่างพิมพ์ (debounce) · ไม่มีโค้ดกัน race condition ในไฟล์นี้เลย เพราะ query key + signal จัดการให้ (ดู docs/notes/week1-day3.md)
 // วัน 4: โหลดไม่ได้เลย → throwOnError ส่งไปให้ QueryBoundary ที่ครอบเฉพาะส่วนผลลัพธ์ · ฟิลเตอร์และเมนูยังใช้ได้
 // วัน 5: ปุ่มอนุมัติ / ปฏิเสธแบบ optimistic (logic อยู่ใน useProposalDecision.ts)
+// สัปดาห์ 2 วัน 1: ตารางใช้ TanStack Table (คอลัมน์อยู่ใน proposalColumns.tsx) · เรียงฝั่ง server ด้วย ?sort= ใน URL
 
 import {
   Box,
-  CircularProgress,
   LinearProgress,
   Paper,
   Skeleton,
@@ -19,27 +19,42 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  TableSortLabel,
   Typography,
   Button,
 } from '@mui/material'
 import { hashKey, keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { useState } from 'react'
+import {
+  functionalUpdate,
+  useTable,
+  type ColumnFiltersState,
+  type PaginationState,
+  type SortingState,
+} from '@tanstack/react-table'
+import { useMemo, useState } from 'react'
 import { proposalListQuery } from '../../api/proposals'
 import { proposalKeys } from '../../api/queryKeys'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
 import { QueryBoundary } from '../../components/QueryBoundary'
-import { StatusChip } from '../../components/StatusChip'
-import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal, Paginated } from '../../domain/types'
 import { useCan } from '../session/session'
+import { proposalColumns, proposalTableFeatures, type ProposalTableMeta, type RowActions } from './proposalColumns'
 import { DecisionFailureSnackbar } from './DecisionFailureSnackbar'
 import { ErrorLab } from './ErrorLab'
 import { ProposalFilterBar } from './ProposalFilterBar'
 import { QueryLab } from './QueryLab'
 import { RejectDialog } from './RejectDialog'
-import { hasActiveFilters, PAGE_SIZES, toProposalFilters, type ProposalSearch } from './search'
+import {
+  hasActiveFilters,
+  PAGE_SIZES,
+  parseSort,
+  toProposalFilters,
+  toSort,
+  type ProposalSearch,
+  type ProposalSort,
+} from './search'
 import { useProposalDecision } from './useProposalDecision'
 
 // getRouteApi: ใช้ hook ของ route '/proposals' แบบ type-safe โดยไม่ต้อง import ไฟล์ route (ไม่เกิด import วน)
@@ -60,8 +75,9 @@ export function ProposalsPage() {
     const keepPage = Object.keys(patch).length === 1 && 'page' in patch
     void navigate({ search: (prev) => ({ ...prev, ...patch, ...(!keepPage && { page: 1 }) }), replace })
   }
-  // search: {} → ทุกค่ากลับเป็นค่าเริ่มต้น (stripSearchParams จะเอาออกจาก URL ให้)
-  const resetFilters = () => void navigate({ search: {} })
+  // ล้างเฉพาะตัวกรอง ค่าอื่นกลับเป็นค่าเริ่มต้น (stripSearchParams เอาออกจาก URL ให้)
+  // แต่เก็บการเรียงไว้: การเรียงไม่ใช่ตัวกรอง ผู้ใช้กด "ล้างตัวกรอง" ไม่ได้ขอให้ลำดับเปลี่ยน
+  const resetFilters = () => void navigate({ search: (prev) => ({ sort: prev.sort }) })
 
   // อยู่นอก QueryBoundary: ถ้าส่วนผลลัพธ์ถูก boundary แทนที่ ข้อความแจ้งว่าอนุมัติไม่สำเร็จยังไม่หาย
   const decision = useProposalDecision()
@@ -97,9 +113,9 @@ export function ProposalsPage() {
           onStaleTimeChange={setStaleTime}
           onPageChange={(page) => updateSearch({ page })}
           onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
+          onSortChange={(sort) => updateSearch({ sort })}
           onResetFilters={resetFilters}
-          actions={actions}
-          pendingIds={decision.pendingIds}
+          tableMeta={{ actions, pendingIds: decision.pendingIds }}
         />
       </QueryBoundary>
 
@@ -118,14 +134,6 @@ export function ProposalsPage() {
       />
     </Stack>
   )
-}
-
-/** ปุ่มของแต่ละแถว · null = ผู้ใช้ไม่มีสิทธิ์ทำอะไรเลย (ไม่แสดงคอลัมน์) */
-interface RowActions {
-  canApprove: boolean
-  canReject: boolean
-  onApprove: (id: string) => void
-  onReject: (id: string) => void
 }
 
 interface ResultsProps extends Omit<BodyProps, 'query'> {
@@ -165,10 +173,10 @@ function ProposalsResults({ search, staleTime, onStaleTimeChange, ...bodyProps }
 interface BodyProps {
   query: UseQueryResult<Paginated<OrderProposal>>
   search: ProposalSearch
-  actions: RowActions | null
-  pendingIds: ReadonlySet<string>
+  tableMeta: ProposalTableMeta
   onPageChange: (page: number) => void
   onPageSizeChange: (size: ProposalSearch['pageSize']) => void
+  onSortChange: (sort: ProposalSort) => void
   onResetFilters: () => void
 }
 
@@ -176,10 +184,10 @@ interface BodyProps {
 function ProposalsBody({
   query,
   search,
-  actions,
-  pendingIds,
+  tableMeta,
   onPageChange,
   onPageSizeChange,
+  onSortChange,
   onResetFilters,
 }: BodyProps) {
   // 1) loading ครั้งแรก: ยังไม่มีข้อมูลใน cache เลย (ครั้งต่อไปจะมี placeholder จาก keepPreviousData)
@@ -218,116 +226,167 @@ function ProposalsBody({
       <Paper variant="outlined">
         {/* แถบบางๆ บอกว่ากำลังโหลด โดยไม่ซ่อนข้อมูลเดิม */}
         <Box sx={{ height: 4 }}>{query.isFetching && <LinearProgress aria-label="กำลังโหลดข้อมูล" />}</Box>
-        <ProposalTable rows={items} stale={query.isPlaceholderData} actions={actions} pendingIds={pendingIds} />
-        <TablePagination
-          component="div"
-          count={total}
-          // TablePagination นับหน้าจาก 0 แต่ URL นับจาก 1 (คนอ่าน URL นับจาก 1)
-          page={search.page - 1}
-          rowsPerPage={search.pageSize}
-          rowsPerPageOptions={[...PAGE_SIZES]}
-          onPageChange={(_, zeroBased) => onPageChange(zeroBased + 1)}
-          onRowsPerPageChange={(e) => onPageSizeChange(Number(e.target.value) as ProposalSearch['pageSize'])}
-          labelRowsPerPage="แถวต่อหน้า"
-          labelDisplayedRows={({ from, to, count }) =>
-            `${from.toLocaleString()}–${to.toLocaleString()} จาก ${count.toLocaleString()}`
-          }
-          getItemAriaLabel={(type) => (type === 'next' ? 'หน้าถัดไป' : type === 'previous' ? 'หน้าก่อนหน้า' : type)}
-          showFirstButton={false}
+        <ProposalTable
+          rows={items}
+          total={total}
+          search={search}
+          stale={query.isPlaceholderData}
+          meta={tableMeta}
+          onSortChange={onSortChange}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
         />
       </Paper>
     </Stack>
   )
 }
 
-const NUMBER = new Intl.NumberFormat('th-TH')
-
 interface TableProps {
   rows: OrderProposal[]
+  total: number
+  search: ProposalSearch
   stale: boolean
-  actions: RowActions | null
-  pendingIds: ReadonlySet<string>
+  meta: ProposalTableMeta
+  onSortChange: (sort: ProposalSort) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (size: ProposalSearch['pageSize']) => void
 }
 
-function ProposalTable({ rows, stale, actions, pendingIds }: TableProps) {
+// options ที่ไม่เปลี่ยนเลย อยู่นอก component (reference เดิมทุก render)
+const getRowId = (p: OrderProposal) => p.id
+const defaultColumn = { enableSorting: false } as const
+
+/**
+ * ตาราง "ควบคุมจากภายนอก" (controlled) ทั้งหมด: state ทุกชิ้นมาจาก URL และทุกการเปลี่ยนแปลงกลับไปที่ URL
+ *   URL → state ของตาราง → หัวคอลัมน์ / ปุ่มเปลี่ยนหน้าแสดงผล
+ *   ผู้ใช้คลิก → onXxxChange(updater) → navigate → URL ใหม่ → query key ใหม่ → เซิร์ฟเวอร์ส่งข้อมูลที่เรียง/กรอง/ตัดหน้าแล้ว
+ * ตารางไม่เคยเรียงหรือกรองข้อมูลเอง (manual* + ไม่ได้ลงทะเบียน row model ฝั่ง client)
+ */
+function ProposalTable({ rows, total, search, stale, meta, onSortChange, onPageChange, onPageSizeChange }: TableProps) {
+  // state ที่แปลงจาก URL ต้อง memo: เป็น object/array ใหม่ทุก render ถ้าไม่ memo
+  const sorting = useMemo<SortingState>(() => [parseSort(search.sort)], [search.sort])
+  const pagination = useMemo<PaginationState>(
+    () => ({ pageIndex: search.page - 1, pageSize: search.pageSize }),
+    [search.page, search.pageSize],
+  )
+  // ตารางรู้ว่ากรองอะไรอยู่ (ไว้แสดงในหัวคอลัมน์) แต่ไม่ได้กรองเอง ตัวกรองจริงทำที่ ProposalFilterBar → URL → API
+  const columnFilters = useMemo<ColumnFiltersState>(
+    () => [
+      ...(search.status.length > 0 ? [{ id: 'status', value: search.status }] : []),
+      ...(search.locationId ? [{ id: 'locationId', value: search.locationId }] : []),
+    ],
+    [search.status, search.locationId],
+  )
+  const hasActions = meta.actions !== null
+  const columnVisibility = useMemo(() => ({ actions: hasActions }), [hasActions])
+
+  const table = useTable({
+    features: proposalTableFeatures,
+    columns: proposalColumns,
+    data: rows, // มาจาก query โดยตรง (structural sharing ทำให้ reference คงที่ถ้าข้อมูลไม่เปลี่ยน) ห้าม copy ลง useState
+    getRowId,
+    defaultColumn,
+    meta,
+
+    // บอกตารางว่าเซิร์ฟเวอร์ทำให้แล้ว: ข้อมูลที่ได้มาคือผลลัพธ์สุดท้าย ห้ามเรียง/กรอง/ตัดหน้าซ้ำ
+    // manualPagination ยังปิดการรีเซ็ตกลับหน้าแรกอัตโนมัติด้วย (ถ้าไม่ใส่ เปลี่ยนหน้าแล้วจะเด้งกลับหน้า 1 ดู notes วันนี้)
+    manualSorting: true,
+    manualFiltering: true,
+    manualPagination: true,
+    rowCount: total, // ไม่มีค่านี้ ตารางจะนับจำนวนหน้าจาก rows ที่มีอยู่ (= 1 หน้าเสมอ)
+
+    // API เรียงได้ทีละคอลัมน์ และต้องมีการเรียงเสมอ → คลิกสลับ มาก↔น้อย ไม่มีสถานะ "ไม่เรียง"
+    enableMultiSort: false,
+    enableSortingRemoval: false,
+
+    state: { sorting, pagination, columnFilters, columnVisibility },
+    // callback ได้ "updater" ซึ่งอาจเป็นค่าใหม่หรือฟังก์ชันของค่าเดิม → functionalUpdate จัดการทั้งสองแบบ
+    onSortingChange: (updater) => {
+      const next = functionalUpdate(updater, sorting)[0]
+      const sort = next && toSort(next.id, next.desc)
+      if (sort) onSortChange(sort)
+    },
+    onPaginationChange: (updater) => {
+      const next = functionalUpdate(updater, pagination)
+      if (next.pageSize !== pagination.pageSize) {
+        // ตารางจะคำนวณหน้าให้แถวบนสุดยังอยู่ แต่แอปนี้เลือกกลับหน้า 1 เหมือนการเปลี่ยนฟิลเตอร์ (updateSearch ทำให้)
+        if (isPageSize(next.pageSize)) onPageSizeChange(next.pageSize)
+      } else if (next.pageIndex !== pagination.pageIndex) {
+        onPageChange(next.pageIndex + 1) // ตารางนับหน้าจาก 0 · URL นับจาก 1
+      }
+    },
+  })
+
   return (
-    // stale = กำลังแสดงข้อมูลของหน้าก่อนระหว่างรอหน้าใหม่ → ทำให้จางลงและบอก screen reader ว่ากำลังโหลด
-    <TableContainer sx={{ maxHeight: 600, opacity: stale ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={stale}>
-      <Table size="small" stickyHeader aria-label="รายการใบเสนอสั่งของ">
-        <TableHead>
-          <TableRow>
-            <TableCell>ID</TableCell>
-            <TableCell>SKU</TableCell>
-            <TableCell>สินค้า</TableCell>
-            <TableCell>สาขา</TableCell>
-            <TableCell align="right">คงเหลือ</TableCell>
-            <TableCell align="right">กำลังมา</TableCell>
-            <TableCell align="right">คาดการณ์/วัน</TableCell>
-            <TableCell align="right">ระบบแนะนำ</TableCell>
-            <TableCell align="right">แก้เป็น</TableCell>
-            <TableCell>สถานะ</TableCell>
-            {actions && <TableCell>การดำเนินการ</TableCell>}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((p) => {
-            const pending = pendingIds.has(p.id)
-            return (
-              <TableRow key={p.id} hover>
-                <TableCell>{p.id}</TableCell>
-                <TableCell>{p.sku}</TableCell>
-                <TableCell>{p.productName}</TableCell>
-                <TableCell>{p.locationId}</TableCell>
-                <TableCell align="right">{NUMBER.format(p.onHand)}</TableCell>
-                <TableCell align="right">{NUMBER.format(p.onOrder)}</TableCell>
-                <TableCell align="right">{NUMBER.format(p.forecastDaily)}</TableCell>
-                <TableCell align="right">{NUMBER.format(p.suggestedQty)}</TableCell>
-                <TableCell align="right">{p.finalQty === null ? '—' : NUMBER.format(p.finalQty)}</TableCell>
-                <TableCell>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <StatusChip status={p.status} />
-                    {/* optimistic: สถานะที่เห็นยังไม่ได้รับการยืนยันจากเซิร์ฟเวอร์ ต้องบอกผู้ใช้ */}
-                    {pending && <CircularProgress size={14} aria-label={`กำลังบันทึก ${p.id}`} />}
-                  </Stack>
-                </TableCell>
-                {actions && (
-                  <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      {/* ใช้ state machine เดียวกับเซิร์ฟเวอร์ตัดสินว่าแสดงปุ่มไหน ไม่เขียนเงื่อนไขสถานะซ้ำ */}
-                      {actions.canApprove && canTransition(p.status, 'approve') && (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color="success"
-                          disabled={pending}
-                          aria-label={`อนุมัติ ${p.id}`}
-                          onClick={() => actions.onApprove(p.id)}
+    <>
+      {/* stale = กำลังแสดงข้อมูลของหน้าก่อนระหว่างรอหน้าใหม่ → ทำให้จางลงและบอก screen reader ว่ากำลังโหลด */}
+      <TableContainer sx={{ maxHeight: 600, opacity: stale ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={stale}>
+        <Table size="small" stickyHeader aria-label="รายการใบเสนอสั่งของ">
+          <TableHead>
+            {table.getHeaderGroups().map((group) => (
+              <TableRow key={group.id}>
+                {group.headers.map((header) => {
+                  const column = header.column
+                  const sorted = column.getIsSorted()
+                  return (
+                    // sortDirection → MUI ใส่ aria-sort ให้ th: screen reader อ่านว่าเรียงคอลัมน์นี้อยู่
+                    <TableCell key={header.id} align={column.columnDef.meta?.align} sortDirection={sorted}>
+                      {column.getCanSort() ? (
+                        // TableSortLabel เป็นปุ่ม → กด Tab มาแล้วกด Enter/Space ได้
+                        <TableSortLabel
+                          active={sorted !== false}
+                          direction={sorted || column.getFirstSortDir()}
+                          onClick={column.getToggleSortingHandler()}
                         >
-                          อนุมัติ
-                        </Button>
+                          <table.FlexRender header={header} />
+                        </TableSortLabel>
+                      ) : (
+                        <table.FlexRender header={header} />
                       )}
-                      {actions.canReject && canTransition(p.status, 'reject') && (
-                        <Button
-                          size="small"
-                          color="error"
-                          disabled={pending}
-                          aria-label={`ปฏิเสธ ${p.id}`}
-                          onClick={() => actions.onReject(p.id)}
-                        >
-                          ปฏิเสธ
-                        </Button>
+                      {column.getIsFiltered() && (
+                        <Typography component="span" variant="caption" color="primary" sx={{ ml: 0.5 }}>
+                          (กรองอยู่)
+                        </Typography>
                       )}
-                    </Stack>
-                  </TableCell>
-                )}
+                    </TableCell>
+                  )
+                })}
               </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </TableContainer>
+            ))}
+          </TableHead>
+          <TableBody>
+            {table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id} hover>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id} align={cell.column.columnDef.meta?.align}>
+                    <table.FlexRender cell={cell} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <TablePagination
+        component="div"
+        count={table.getRowCount()}
+        page={pagination.pageIndex}
+        rowsPerPage={pagination.pageSize}
+        rowsPerPageOptions={[...PAGE_SIZES]}
+        onPageChange={(_, pageIndex) => table.setPageIndex(pageIndex)}
+        onRowsPerPageChange={(e) => table.setPageSize(Number(e.target.value))}
+        labelRowsPerPage="แถวต่อหน้า"
+        labelDisplayedRows={({ from, to, count }) =>
+          `${from.toLocaleString()}–${to.toLocaleString()} จาก ${count.toLocaleString()}`
+        }
+        getItemAriaLabel={(type) => (type === 'next' ? 'หน้าถัดไป' : type === 'previous' ? 'หน้าก่อนหน้า' : type)}
+        showFirstButton={false}
+      />
+    </>
   )
 }
+
+const isPageSize = (n: number): n is ProposalSearch['pageSize'] => (PAGE_SIZES as readonly number[]).includes(n)
 
 function TableSkeleton() {
   return (

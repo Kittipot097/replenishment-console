@@ -5,6 +5,8 @@ import { getMockConfig } from '../config'
 import { forecastHistory, getDb, paramKey } from '../db'
 import { apiError, multi, ok, parseListQuery, readJson, route, sortAndPaginate } from '../http'
 
+// ฝั่งแอปเปิดให้กดเรียงเฉพาะ SORT_FIELDS ใน src/features/proposals/search.ts (ไม่รวม status)
+// ถ้าตัดคอลัมน์ออกจากที่นี่ test "สัญญา" ใน ProposalsPage.table.test.tsx จะล้ม
 const SORTABLE = ['createdAt', 'sku', 'locationId', 'onHand', 'suggestedQty', 'finalQty', 'status'] as const
 
 type IdParams = { id: string }

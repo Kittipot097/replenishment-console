@@ -4,7 +4,14 @@ import { DEFAULT_PROPOSAL_SEARCH, proposalSearchSchema, toProposalFilters } from
 
 describe('proposalSearchSchema', () => {
   it('ไม่มีค่าเลย → ค่าเริ่มต้นทั้งหมด', () => {
-    expect(proposalSearchSchema.parse({})).toEqual({ page: 1, pageSize: 50, search: '', status: [], locationId: '' })
+    expect(proposalSearchSchema.parse({})).toEqual({
+      page: 1,
+      pageSize: 50,
+      search: '',
+      status: [],
+      locationId: '',
+      sort: 'createdAt:desc',
+    })
   })
 
   it.each([
@@ -14,14 +21,18 @@ describe('proposalSearchSchema', () => {
     ['pageSize ที่ไม่อนุญาต', { pageSize: 7 }, { pageSize: 50 }],
     ['status มีค่าที่ไม่รู้จัก', { status: ['DRAFT', 'NOPE'] }, { status: [] }],
     ['search มีช่องว่างหัวท้าย', { search: '  SKU-1  ' }, { search: 'SKU-1' }],
+    ['sort รูปแบบผิด', { sort: 'onHand' }, { sort: 'createdAt:desc' }],
+    ['sort ทิศทางผิด', { sort: 'onHand:up' }, { sort: 'createdAt:desc' }],
+    ['sort คอลัมน์ที่เซิร์ฟเวอร์เรียงไม่ได้', { sort: 'productName:asc' }, { sort: 'createdAt:desc' }],
+    ['sort ที่ถูกต้อง', { sort: 'onHand:asc' }, { sort: 'onHand:asc' }],
   ])('%s → ตกกลับเป็นค่าที่ใช้ได้', (_, input, expected) => {
     expect(proposalSearchSchema.parse(input)).toMatchObject(expected)
   })
 })
 
 describe('toProposalFilters', () => {
-  it('ค่าว่างไม่อยู่ในฟิลเตอร์ → key เดียวกับกรณีไม่ได้ระบุ', () => {
-    expect(toProposalFilters(DEFAULT_PROPOSAL_SEARCH)).toEqual({ page: 1, pageSize: 50 })
+  it('ค่าว่างไม่อยู่ในฟิลเตอร์ → key เดียวกับกรณีไม่ได้ระบุ · sort ส่งเสมอแม้เป็นค่าเริ่มต้น', () => {
+    expect(toProposalFilters(DEFAULT_PROPOSAL_SEARCH)).toEqual({ page: 1, pageSize: 50, sort: 'createdAt:desc' })
   })
 
   it('ลำดับ status ที่เลือกไม่ทำให้ได้ query key ต่างกัน', () => {
