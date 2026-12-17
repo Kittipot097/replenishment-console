@@ -17,7 +17,7 @@
 // อีกแบบที่ตัวอย่างของ TanStack ใช้: display: grid + ทุกแถว position: absolute + transform
 // ไม่ใช้เพราะต้องกำหนดความกว้างทุกเซลล์เอง (ตารางจริงจัดคอลัมน์ให้) และเลิกเป็น layout ของตาราง
 
-import { TableCell, TableRow, TableSortLabel, Typography } from '@mui/material'
+import { Box, Stack, TableCell, TableRow, TableSortLabel, Typography } from '@mui/material'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableContainer from '@mui/material/TableContainer'
@@ -31,17 +31,20 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { DensityToggle } from '../../components/DensityToggle'
 import type { ReplenishmentException } from '../../domain/types'
+import { ROW_HEIGHTS, useTablePrefs } from '../../stores/tablePrefs'
 import { defaultExceptionColumn, exceptionColumns, exceptionTableFeatures } from './exceptionColumns'
 import { parseExceptionSort, toExceptionSort, type ExceptionSearch, type ExceptionSort } from './search'
 
 /**
  * ความสูงของทุกแถว (px) · บังคับให้เท่ากันทุกแถว (ข้อความไม่ตัดบรรทัด ตัดด้วย … แทน)
  * จึงบอก virtualizer ได้ตรงๆ ไม่ต้องวัดแถวจริง (measureElement) · ถ้าค่านี้ไม่ตรงกับความสูงจริง
- * scrollbar จะยาวผิด และแถวกระโดดตอนเลื่อน (วัดใน notes วันนี้)
+ * scrollbar จะยาวผิด และแถวกระโดดตอนเลื่อน (วัดใน notes วัน 3)
+ * สัปดาห์ 2 วัน 5: ผู้ใช้เลือกความหนาแน่นได้ → ความสูงมาจาก store (ROW_HEIGHTS) · ค่านี้คือค่าเริ่มต้น (แน่น)
  */
-export const ROW_HEIGHT = 36
+export const ROW_HEIGHT = ROW_HEIGHTS.compact
 /** วาดเกินจอบนล่างข้างละกี่แถว: เลื่อนเร็วแล้วไม่เห็นช่องว่างก่อนแถวใหม่โผล่ (มากไป = วาดเยอะเกินจำเป็นทุกเฟรม) */
 export const OVERSCAN = 8
 const VIEWPORT_HEIGHT = 600
@@ -88,6 +91,7 @@ export function ExceptionTable({ rows, search, onSortChange }: ExceptionTablePro
 
   const visibleRows = table.getRowModel().rows
   const scrollRef = useRef<HTMLDivElement>(null)
+  const rowHeight = ROW_HEIGHTS[useTablePrefs((s) => s.density)]
   const columns = table.getVisibleLeafColumns()
 
   // ต้องเรียกใน component เดียวกับกล่องที่เลื่อน (ไม่ใช่ใน VirtualRows ที่เป็นลูก):
@@ -103,22 +107,44 @@ export function ExceptionTable({ rows, search, onSortChange }: ExceptionTablePro
     // โหมด render=all ต้องปิด: ไม่อย่างนั้น virtualizer ยังสั่ง render ตารางใหม่ทุกครั้งที่เลื่อน
     // (วัดแล้ว 7,497 แถว: 60 → 52fps) ตัวเลข "ก่อนทำ virtualization" จะแย่เกินจริงเพราะงานที่ไม่เกี่ยวกัน
     enabled: search.render === 'virtual',
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: OVERSCAN,
     // key = id ของแถว ไม่ใช่ index: เรียงใหม่แล้ว React ย้าย <tr> เดิมแทนการเขียนทับเนื้อหาทุกแถว
     getItemKey: (index) => visibleRows[index]!.id,
     // หัวตาราง sticky บังแถวบนสุดไว้ 1 แถว · บอก virtualizer เพื่อให้ scrollToIndex ไม่เลื่อนแถวไปซ่อนใต้หัวตาราง
-    scrollPaddingStart: ROW_HEIGHT,
+    scrollPaddingStart: rowHeight,
   })
+
+  // เปลี่ยนความหนาแน่นระหว่างเลื่อนอยู่ที่แถว 10,000
+  // 1) virtualizer จำขนาดของแถวไว้ และ estimateSize ไม่อยู่ใน deps ของ memo ใน virtual-core
+  //    → ต้องสั่ง measure() ให้ล้างขนาดเก่า (ตอนนี้ไม่สั่งก็ยังถูก เพราะ getItemKey ด้านบนเป็นฟังก์ชันใหม่ทุก render
+  //    ซึ่งบังเอิญทำให้คำนวณใหม่ทุกครั้ง · ใครแก้ให้ getItemKey คงที่แล้ว spacer จะยาวผิด ดู mutation ใน notes W2D5)
+  // 2) scrollTop เป็น px: 10,000 × 36 = 360,000 px ในโหมดโปร่งคือแถว 6,923 → ผู้ใช้หลุดไปอีกที่
+  //    → จำแถวบนสุดด้วยความสูงเดิม แล้วเลื่อนไปแถวเดิมด้วยความสูงใหม่
+  // layout effect: ทำก่อนเบราว์เซอร์วาด ผู้ใช้ไม่เห็นเฟรมที่อยู่ผิดแถว
+  // ไม่ชนกับ router (วัน 3): router คืนตำแหน่งเฉพาะตอนเปลี่ยน URL · เปลี่ยนความหนาแน่นไม่เปลี่ยน URL
+  const prevRowHeight = useRef(rowHeight)
+  useLayoutEffect(() => {
+    const before = prevRowHeight.current
+    if (before === rowHeight) return
+    prevRowHeight.current = rowHeight
+    virtualizer.measure()
+    const el = scrollRef.current
+    if (el) el.scrollTop = Math.round(el.scrollTop / before) * rowHeight
+  }, [rowHeight, virtualizer])
 
   return (
     <>
       {/* role="status": เปลี่ยนตัวกรองแล้ว screen reader อ่านจำนวนใหม่ให้ (คนที่มองไม่เห็นตารางรู้ว่าตัวกรองได้ผล) */}
-      <Typography role="status" variant="body2" color="text.secondary" sx={{ px: 1.5, py: 1 }}>
-        {visibleRows.length === rows.length
-          ? `ทั้งหมด ${rows.length.toLocaleString()} รายการ`
-          : `แสดง ${visibleRows.length.toLocaleString()} จาก ${rows.length.toLocaleString()} รายการ`}
-      </Typography>
+      <Stack direction="row" sx={{ px: 1.5, py: 1, alignItems: 'center' }}>
+        <Typography role="status" variant="body2" color="text.secondary">
+          {visibleRows.length === rows.length
+            ? `ทั้งหมด ${rows.length.toLocaleString()} รายการ`
+            : `แสดง ${visibleRows.length.toLocaleString()} จาก ${rows.length.toLocaleString()} รายการ`}
+        </Typography>
+        <Box sx={{ flexGrow: 1 }} />
+        <DensityToggle />
+      </Stack>
       <TableContainer
         ref={scrollRef}
         // กล่องที่เลื่อนได้ต้องโฟกัสได้ ไม่อย่างนั้นคนใช้คีย์บอร์ดเลื่อนดูแถวไม่ได้เลย (axe: scrollable-region-focusable)
@@ -150,7 +176,7 @@ export function ExceptionTable({ rows, search, onSortChange }: ExceptionTablePro
             tableLayout: 'fixed',
             minWidth: columns.reduce((sum, c) => sum + c.getSize(), 0),
             // ใส่สไตล์ที่ตาราง ไม่ใช่ sx ของแต่ละเซลล์: sx ต่อเซลล์ = emotion คำนวณ class ทีละเซลล์ (หลายแสนครั้งในโหมด render=all)
-            '& tbody tr': { height: ROW_HEIGHT },
+            '& tbody tr': { height: rowHeight },
             '& tbody td': { py: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           }}
         >

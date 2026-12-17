@@ -15,7 +15,7 @@ import { useState } from 'react'
 import { bulkApprove, type BulkApproveResult } from '../../api/proposals'
 import { proposalKeys, proposalMutationKeys } from '../../api/queryKeys'
 import { PROPOSAL_TRANSITIONS } from '../../domain/replenishment'
-import { invalidateAfterLastWrite, updateInLists } from './useProposalDecision'
+import { invalidateAfterLastWrite, updateProposalInCache } from './useProposalDecision'
 
 export type BulkOutcome =
   | { kind: 'done'; ids: string[]; result: BulkApproveResult }
@@ -43,7 +43,7 @@ export function useBulkApprove({ onApproved }: Options) {
     onSuccess: (result, ids) => {
       const approved = PROPOSAL_TRANSITIONS.approve.to
       const succeeded = new Set(result.succeeded)
-      for (const id of succeeded) updateInLists(queryClient, id, (p) => ({ ...p, status: approved }))
+      for (const id of succeeded) updateProposalInCache(queryClient, id, (p) => ({ ...p, status: approved }))
       onApproved(result.succeeded)
       setOutcome({ kind: 'done', ids, result })
     },

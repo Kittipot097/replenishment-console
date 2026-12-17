@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 import { setMockConfig } from '../mocks/config'
 import { resetDb } from '../mocks/db'
 import { server } from '../mocks/node'
+import { useProposalWorkspace } from '../features/proposals/proposalWorkspace'
+import { TABLE_PREFS_KEY, useTablePrefs } from '../stores/tablePrefs'
 
 // findBy* / waitFor รอได้นานสุดเท่าไร (ค่าเริ่มต้น 1000ms)
 // ขยายเป็น 3 วินาที เพราะเคยเจอ test ล้มแบบสุ่ม 1 ครั้ง ซึ่งน่าจะเกิดตอนเครื่องทำงานหนัก (ยังทำให้ล้มซ้ำไม่ได้ ดู docs/notes/week1-day2.md)
@@ -32,5 +34,10 @@ afterEach(() => {
   cleanup()
   server.resetHandlers()
   resetDb()
+  // store ของ Zustand เป็นตัวแปรระดับ module: Vitest แยก module ต่อ "ไฟล์" test ไม่ใช่ต่อ test
+  // ไม่ล้าง = แถวที่เลือก / drawer / density ของ test ก่อนค้างมาถึง test ถัดไปในไฟล์เดียวกัน (สัปดาห์ 2 วัน 5)
+  useProposalWorkspace.getState().reset()
+  useTablePrefs.setState(useTablePrefs.getInitialState(), true)
+  localStorage.removeItem(TABLE_PREFS_KEY) // setState ข้างบน persist เขียนลง localStorage ด้วย
 })
 afterAll(() => server.close())

@@ -5,7 +5,7 @@
 // ถ้าสร้างใหม่ใน render ตารางจะคำนวณ row model ใหม่ทุกครั้ง และบางกรณีวน render ไม่จบ
 // สิ่งที่เปลี่ยนตามผู้ใช้ (สิทธิ์ ปุ่ม แถวที่กำลังบันทึก) ส่งผ่าน `meta` ของตาราง ไม่ใช่สร้างคอลัมน์ใหม่
 
-import { Button, Checkbox, CircularProgress, Stack } from '@mui/material'
+import { Button, Checkbox, CircularProgress, Link, Stack } from '@mui/material'
 import {
   columnFilteringFeature,
   columnPinningFeature,
@@ -22,6 +22,7 @@ import {
 import { StatusChip } from '../../components/StatusChip'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
+import { useProposalWorkspace } from './proposalWorkspace'
 
 /** ปุ่มของแต่ละแถว · null = ผู้ใช้ไม่มีสิทธิ์ทำอะไรเลย (ซ่อนคอลัมน์) */
 export interface RowActions {
@@ -125,7 +126,23 @@ export const proposalColumns = helper.columns([
   }),
   // ปักหมุดไว้ซ้าย (ProposalTable) จึงห้ามซ่อน ไม่อย่างนั้นเลื่อนแนวนอนแล้วไม่รู้ว่าแถวไหนเป็นสินค้าอะไร
   helper.accessor('sku', { header: 'SKU', enableSorting: true, enableHiding: false, size: 130 }),
-  helper.accessor('id', { header: 'ID', size: 120 }),
+  helper.accessor('id', {
+    header: 'ID',
+    size: 120,
+    // เปิด drawer รายละเอียด · cell ไม่ใช่ component (เรียก hook ไม่ได้) แต่เรียก getState() ใน onClick ได้
+    // ไม่ต้องส่ง callback ผ่าน meta หลายชั้น (หน้า → ตาราง → meta → cell) เพราะ store อยู่นอก React (วัน 5)
+    cell: (info) => (
+      <Link
+        component="button"
+        variant="body2"
+        aria-haspopup="dialog"
+        aria-label={`ดูรายละเอียด ${info.getValue()}`}
+        onClick={() => useProposalWorkspace.getState().openDrawer(info.getValue())}
+      >
+        {info.getValue()}
+      </Link>
+    ),
+  }),
   helper.accessor('productName', { header: 'สินค้า', size: 220 }),
   helper.accessor('locationId', { header: 'สาขา', enableSorting: true, size: 100 }),
   helper.accessor('onHand', {

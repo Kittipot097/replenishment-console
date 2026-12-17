@@ -5,7 +5,8 @@
 // วัน 4: โหลดไม่ได้เลย → throwOnError ส่งไปให้ QueryBoundary ที่ครอบเฉพาะส่วนผลลัพธ์ · ฟิลเตอร์และเมนูยังใช้ได้
 // วัน 5: ปุ่มอนุมัติ / ปฏิเสธแบบ optimistic (logic อยู่ใน useProposalDecision.ts)
 // สัปดาห์ 2 วัน 1: ตารางใช้ TanStack Table (คอลัมน์อยู่ใน proposalColumns.tsx) · เรียงฝั่ง server ด้วย ?sort= ใน URL
-// สัปดาห์ 2 วัน 2: ตารางย้ายไป ProposalTable.tsx · เลือกหลายแถว + อนุมัติที่เลือก (useBulkApprove.ts, useScopedSelection.ts)
+// สัปดาห์ 2 วัน 2: ตารางย้ายไป ProposalTable.tsx · เลือกหลายแถว + อนุมัติที่เลือก (useBulkApprove.ts)
+// สัปดาห์ 2 วัน 5: แถวที่เลือก + drawer อยู่ใน Zustand (proposalWorkspace.ts) · density อยู่ใน stores/tablePrefs.ts
 
 import { Box, Button, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material'
 import { hashKey, keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
@@ -29,7 +30,8 @@ import { RejectDialog } from './RejectDialog'
 import { hasActiveFilters, toProposalFilters, type ProposalSearch } from './search'
 import { useBulkApprove } from './useBulkApprove'
 import { useProposalDecision } from './useProposalDecision'
-import { useScopedSelection, without } from './useScopedSelection'
+import { ProposalDrawer } from './ProposalDrawer'
+import { useProposalWorkspace, useScopedSelection } from './proposalWorkspace'
 
 // getRouteApi: ใช้ hook ของ route '/proposals' แบบ type-safe โดยไม่ต้อง import ไฟล์ route (ไม่เกิด import วน)
 const routeApi = getRouteApi('/proposals')
@@ -59,11 +61,14 @@ export function ProposalsPage() {
   const canReject = useCan('proposal:reject')
   const [rejectingId, setRejectingId] = useState<string | null>(null)
 
-  // แถวที่เลือก: ล้างเมื่อชุดตัวกรองเปลี่ยน (ไม่ล้างเมื่อเปลี่ยนหน้าหรือการเรียง) · เหตุผลอยู่ใน useScopedSelection.ts
+  // แถวที่เลือก: ล้างเมื่อชุดตัวกรองเปลี่ยน (ไม่ล้างเมื่อเปลี่ยนหน้าหรือการเรียง) · เหตุผลอยู่ใน proposalWorkspace.ts
   const selectionScope = hashKey([search.status, search.locationId, search.search])
-  const [selection, setSelection] = useScopedSelection(selectionScope)
-  const deselect = (ids: string[]) => setSelection((s) => without(s, ids))
+  const selection = useScopedSelection(selectionScope)
+  // action ของ Zustand เป็นฟังก์ชันที่สร้างครั้งเดียว → selector คืน reference เดิมเสมอ ไม่ทำให้ render ใหม่
+  const setSelection = useProposalWorkspace((s) => s.setSelection)
+  const deselect = useProposalWorkspace((s) => s.deselect)
   const bulk = useBulkApprove({ onApproved: deselect })
+  const pendingIds = new Set([...decision.pendingIds, ...bulk.pendingIds])
 
   const actions: RowActions | null =
     canApprove || canReject
@@ -106,13 +111,16 @@ export function ProposalsPage() {
           onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
           onSortChange={(sort) => updateSearch({ sort })}
           onResetFilters={resetFilters}
-          tableMeta={{ actions, pendingIds: new Set([...decision.pendingIds, ...bulk.pendingIds]) }}
+          tableMeta={{ actions, pendingIds }}
           selection={selection}
-          onSelectionChange={setSelection}
+          onSelectionChange={(next) => setSelection(selectionScope, next)}
           onBulkApprove={(ids) => bulk.approve(ids)}
           bulkPending={bulk.isPending}
         />
       </QueryBoundary>
+
+      {/* นอก QueryBoundary: drawer ใช้ query ของตัวเอง ไม่ต้องหายเมื่อ list โหลดไม่ได้ */}
+      <ProposalDrawer actions={actions} pendingIds={pendingIds} />
 
       <RejectDialog
         proposalId={rejectingId}

@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { getDb } from '../../mocks/db'
 import { server } from '../../mocks/node'
 import { currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
+import { ROW_HEIGHTS } from '../../stores/tablePrefs'
 import { OVERSCAN, ROW_HEIGHT } from './ExceptionTable'
 
 const VIEWPORT = 600
@@ -94,6 +95,29 @@ describe('virtualization', () => {
       .getAllByRole('row', { hidden: true })
       .find((r) => r.getAttribute('aria-hidden'))
     expect(spacer).toHaveStyle({ height: `${(25_000 - OVERSCAN) * ROW_HEIGHT}px` })
+  })
+
+  it('เปลี่ยนความหนาแน่นระหว่างอยู่แถว 10,000: ยังอยู่แถวเดิม · แถวเว้นที่คำนวณด้วยความสูงใหม่ (สัปดาห์ 2 วัน 5)', async () => {
+    const user = userEvent.setup()
+    await renderRoute('/exceptions')
+    await waitForRows()
+    const scroller = await findScroller()
+    scroller.scrollTop = 10_000 * ROW_HEIGHT
+    fireEvent.scroll(scroller)
+    await waitFor(() => expect(rowIndexes()).toContain(10_000 + 2))
+
+    await user.click(screen.getByRole('button', { name: 'โปร่ง' }))
+    const TALL = ROW_HEIGHTS.comfortable
+    // ไม่แปลงตำแหน่ง: scrollTop เดิม 360,000 px ÷ 52 = แถว 6,923 (ผู้ใช้หลุดไปอีกที่)
+    expect(scroller.scrollTop).toBe(10_000 * TALL)
+    fireEvent.scroll(scroller)
+    await waitFor(() => expect(rowIndexes()[0]).toBe(10_000 - OVERSCAN + 2))
+    const spacer = within(table())
+      .getAllByRole('row', { hidden: true })
+      .find((r) => r.getAttribute('aria-hidden'))
+    expect(spacer).toHaveStyle({ height: `${(10_000 - OVERSCAN) * TALL}px` })
+    // จอสูงเท่าเดิม แถวสูงขึ้น → วาดน้อยลง: ceil(600 / 52) = 12 แถว + overscan บนล่าง
+    expect(dataRows()).toHaveLength(Math.ceil(VIEWPORT / TALL) + 2 * OVERSCAN)
   })
 
   it('render=all (โหมดวัดผล): ทุกแถวที่ผ่านตัวกรองอยู่ใน DOM', async () => {

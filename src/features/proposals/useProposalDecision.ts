@@ -11,7 +11,7 @@
 
 import { useMutation, useMutationState, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { decideProposal, type Decision } from '../../api/proposals'
+import { decideProposal, type Decision, type ProposalDetail } from '../../api/proposals'
 import { proposalKeys, proposalMutationKeys } from '../../api/queryKeys'
 import { PROPOSAL_TRANSITIONS } from '../../domain/replenishment'
 import type { OrderProposal, Paginated, ProposalStatus } from '../../domain/types'
@@ -28,26 +28,37 @@ export const decisionMutationKey = proposalMutationKeys.decide()
  */
 export function invalidateAfterLastWrite(queryClient: QueryClient) {
   if (queryClient.isMutating({ mutationKey: proposalMutationKeys.all }) > 1) return
-  return queryClient.invalidateQueries({ queryKey: proposalKeys.lists() })
+  // สัปดาห์ 2 วัน 5: ทั้ง list และ detail (drawer) · prefix 'proposals' ครอบทั้งสอง
+  return queryClient.invalidateQueries({ queryKey: proposalKeys.all })
 }
 
 type ListData = Paginated<OrderProposal>
 
-/** แก้ proposal ตัวหนึ่งในทุก list ที่อยู่ใน cache (หน้า/ฟิลเตอร์ไหนก็ได้ที่มีแถวนี้อยู่) */
-export function updateInLists(queryClient: QueryClient, id: string, update: (p: OrderProposal) => OrderProposal) {
+/**
+ * แก้ proposal ตัวหนึ่งในทุกที่ที่อยู่ใน cache: ทุก list (หน้า/ฟิลเตอร์ไหนก็ได้ที่มีแถวนี้) + detail ของมัน (drawer)
+ * สัปดาห์ 2 วัน 5: เดิมชื่อ updateInLists แก้แค่ list → เปิด drawer แล้วกดอนุมัติ ตารางเปลี่ยน แต่ drawer ยังรออนุมัติ
+ * แก้ทั้งสองที่ในฟังก์ชันเดียว ผู้เรียก (อนุมัติทีละแถว, อนุมัติหลายรายการ) ไม่ต้องรู้ว่ามี drawer
+ */
+export function updateProposalInCache(
+  queryClient: QueryClient,
+  id: string,
+  update: (p: OrderProposal) => OrderProposal,
+) {
   queryClient.setQueriesData<ListData>({ queryKey: proposalKeys.lists() }, (old) => {
     // คืน object เดิมถ้าไม่มีแถวนี้ → Query รู้ว่าไม่มีอะไรเปลี่ยน ไม่ต้อง render list นั้นใหม่
     if (!old?.items.some((p) => p.id === id)) return old
     return { ...old, items: old.items.map((p) => (p.id === id ? update(p) : p)) }
   })
+  // detail มีฟิลด์เพิ่ม (product, parameter, history) → update ได้ OrderProposal กลับมา จึงรวมทับของเดิม
+  queryClient.setQueryData<ProposalDetail>(proposalKeys.detail(id), (old) => old && { ...old, ...update(old) })
 }
 
-function findInLists(queryClient: QueryClient, id: string): OrderProposal | undefined {
+function findInCache(queryClient: QueryClient, id: string): OrderProposal | undefined {
   for (const [, data] of queryClient.getQueriesData<ListData>({ queryKey: proposalKeys.lists() })) {
     const found = data?.items.find((p) => p.id === id)
     if (found) return found
   }
-  return undefined
+  return queryClient.getQueryData<ProposalDetail>(proposalKeys.detail(id))
 }
 
 interface OptimisticResult {
@@ -78,12 +89,13 @@ export function useProposalDecision() {
       // สั่งแถวนี้ใหม่ (จากปุ่มในแถวหรือปุ่มลองใหม่) → ข้อความ error เก่าของแถวนี้ไม่จริงแล้ว
       forget(d.id)
       // 1) ยกเลิก refetch ของ list ที่กำลังวิ่งอยู่ ไม่อย่างนั้นข้อมูลเก่าที่ตอบกลับมาทีหลังจะทับค่าที่เราเพิ่งเปลี่ยน
-      await queryClient.cancelQueries({ queryKey: proposalKeys.lists() })
+      //    (ทั้ง list และ detail: drawer ที่เปิดอยู่ก็ refetch ได้)
+      await queryClient.cancelQueries({ queryKey: proposalKeys.all })
       // 2) จำสถานะเดิมไว้ย้อนกลับ
-      const previous = findInLists(queryClient, d.id)?.status ?? null
+      const previous = findInCache(queryClient, d.id)?.status ?? null
       // 3) เปลี่ยนเป็นสถานะที่ "คาดว่า" จะได้ (ใช้ state machine เดียวกับเซิร์ฟเวอร์)
       const optimistic = PROPOSAL_TRANSITIONS[d.action].to
-      updateInLists(queryClient, d.id, (p) => ({ ...p, status: optimistic }))
+      updateProposalInCache(queryClient, d.id, (p) => ({ ...p, status: optimistic }))
       return { previous, optimistic }
     },
 
@@ -93,7 +105,9 @@ export function useProposalDecision() {
     onError: (error, d, result) => {
       const revertedTo = result?.previous ?? null
       if (result && revertedTo) {
-        updateInLists(queryClient, d.id, (p) => (p.status === result.optimistic ? { ...p, status: revertedTo } : p))
+        updateProposalInCache(queryClient, d.id, (p) =>
+          p.status === result.optimistic ? { ...p, status: revertedTo } : p,
+        )
       }
       setFailures((list) => [...list.filter((f) => f.decision.id !== d.id), { error, decision: d, revertedTo }])
     },

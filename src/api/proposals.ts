@@ -3,7 +3,7 @@
 // useQuery(...), queryClient.prefetchQuery(...), queryClient.getQueryData(...) โดย type ตามไปด้วยอัตโนมัติ
 
 import { queryOptions } from '@tanstack/react-query'
-import type { OrderProposal, Paginated } from '../domain/types'
+import type { ForecastPoint, OrderProposal, Paginated, Product, ReplenishmentParameter } from '../domain/types'
 import { apiFetch } from './client'
 import { proposalKeys, type ProposalFilters } from './queryKeys'
 
@@ -25,6 +25,21 @@ export const proposalListQuery = (filters: ProposalFilters) =>
     queryKey: proposalKeys.list(filters),
     // queryFn ได้ { queryKey, signal } · ส่ง signal ต่อ เพื่อให้ request ที่ไม่มีใครใช้แล้วถูกยกเลิกได้
     queryFn: ({ signal }) => fetchProposals(filters, signal),
+  })
+
+// ---------- รายละเอียด (สัปดาห์ 2 วัน 5: drawer) ----------
+
+/** proposal + สิ่งที่ list ไม่ส่งมา (เพื่อให้ list เบา): สินค้า, parameter ของคู่นี้, ประวัติ 30 วัน */
+export interface ProposalDetail extends OrderProposal {
+  product?: Product
+  parameter: ReplenishmentParameter | null
+  history: ForecastPoint[]
+}
+
+export const proposalDetailQuery = (id: string) =>
+  queryOptions({
+    queryKey: proposalKeys.detail(id),
+    queryFn: ({ signal }) => apiFetch<ProposalDetail>(`/api/proposals/${encodeURIComponent(id)}`, { signal }),
   })
 
 // ---------- คำสั่งเปลี่ยนสถานะ (สัปดาห์ 1 วัน 5) ----------

@@ -77,7 +77,9 @@ describe('สิทธิ์', () => {
     for (const id of pendingIds(3)) expect(statusOf(id)).toBe('รออนุมัติ')
     // แถวสถานะอื่นไม่มีปุ่ม (ค้นใน table เท่านั้น เพราะปุ่มกรอง "อนุมัติแล้ว" ด้านบนก็มีข้อความเดียวกัน)
     const approvedRow = within(grid).getAllByText('อนุมัติแล้ว')[0].closest('tr')!
-    expect(within(approvedRow).queryByRole('button')).not.toBeInTheDocument()
+    // ตรวจตามชื่อ: ทุกแถวมีปุ่ม "ดูรายละเอียด" ที่ ID แล้ว (สัปดาห์ 2 วัน 5)
+    expect(within(approvedRow).queryByRole('button', { name: /^(อนุมัติ|ปฏิเสธ) / })).not.toBeInTheDocument()
+    expect(within(approvedRow).getByRole('button', { name: /^ดูรายละเอียด / })).toBeInTheDocument()
   })
 
   it('planner (ไม่มีสิทธิ์อนุมัติ) ไม่เห็นคอลัมน์การดำเนินการ', async () => {

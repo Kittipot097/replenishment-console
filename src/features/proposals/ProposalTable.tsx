@@ -4,7 +4,8 @@
 //
 // state ของตารางนี้อยู่คนละที่ ตามว่า "ใครเป็นเจ้าของ" และ "ต้องอยู่นานแค่ไหน":
 //   sorting, pagination, columnFilters → URL            (แชร์ลิงก์ได้ กด back ได้)
-//   rowSelection                       → useState ของหน้า (ชั่วคราว ผูกกับชุดตัวกรอง · ดู useScopedSelection.ts)
+//   rowSelection                       → Zustand (อยู่ข้ามการออกจากหน้า ผูกกับชุดตัวกรอง · ดู proposalWorkspace.ts) วัน 5
+//   density                            → Zustand + localStorage (ใช้ร่วมกับตาราง exceptions · stores/tablePrefs.ts) วัน 5
 //   columnVisibility, columnSizing     → localStorage     (ความชอบส่วนตัว อยู่ข้าม refresh · ดู columnPrefs.ts)
 //   columnPinning                      → ค่าคงที่          (การออกแบบ ไม่ใช่ตัวเลือกของผู้ใช้)
 //   columnResizing (ระหว่างลาก)          → ในตารางเอง       (ไม่มีใครอื่นต้องรู้ จึงไม่ควบคุมจากข้างนอก)
@@ -38,6 +39,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DensityToggle } from '../../components/DensityToggle'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
 import { ColumnMenu } from './ColumnMenu'
@@ -50,6 +52,7 @@ import {
   proposalTableFeatures,
   type ProposalTableMeta,
 } from './proposalColumns'
+import { useTablePrefs } from '../../stores/tablePrefs'
 import { PAGE_SIZES, parseSort, toSort, type ProposalSearch, type ProposalSort } from './search'
 
 type Features = typeof proposalTableFeatures
@@ -190,6 +193,7 @@ export function ProposalTable({
     saved.current = prefs
   }, [prefs, isResizing])
 
+  const density = useTablePrefs((s) => s.density)
   const selectedIds = Object.keys(selection)
   const lastPinnedId = table.getStartVisibleLeafColumns().at(-1)?.id
 
@@ -212,6 +216,7 @@ export function ProposalTable({
           />
         )}
         <Box sx={{ flexGrow: 1 }} />
+        <DensityToggle />
         <ColumnMenu columns={table.getAllLeafColumns()} onReset={() => setPrefs({ visibility: {}, sizing: {} })} />
       </Stack>
 
@@ -223,7 +228,7 @@ export function ProposalTable({
             และขยายคอลัมน์อื่น 1.22% ทุกคอลัมน์ (วัดในเบราว์เซอร์ · jsdom ไม่คำนวณ layout จึง test ไม่เห็น)
             ใส่ <colgroup> แล้วตรงทุกคอลัมน์ (ตาม CSS 2.1 §17.5.2.1: fixed layout อ่านความกว้างจาก col ก่อน แล้วค่อยแถวแรก) */}
         <Table
-          size="small"
+          size={density === 'compact' ? 'small' : 'medium'}
           stickyHeader
           aria-label="รายการใบเสนอสั่งของ"
           sx={{ tableLayout: 'fixed', width: table.getTotalSize() }}
