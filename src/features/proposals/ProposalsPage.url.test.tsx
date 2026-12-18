@@ -18,7 +18,7 @@ function spyProposalRequests() {
   return calls
 }
 
-const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const table = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const firstRowId = async () => columnTexts(await table(), 'ID')[0]
 
 beforeEach(() => loginAs('viewer'))
@@ -153,12 +153,12 @@ describe('Proposals: keepPreviousData', () => {
     await user.click(screen.getByRole('button', { name: 'หน้าถัดไป' }))
 
     // ยังเห็นข้อมูลหน้า 1 และไม่มี skeleton
-    await waitFor(() => expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true'))
+    await waitFor(() => expect(screen.getByRole('grid').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true'))
     expect(await firstRowId()).toBe(page1First)
     expect(screen.queryByRole('status', { name: 'กำลังโหลดใบเสนอสั่งของ' })).not.toBeInTheDocument()
 
     release()
     await waitFor(async () => expect(await firstRowId()).toBe('PRP-PAGE-2'))
-    expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false')
+    expect(screen.getByRole('grid').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false')
   })
 })

@@ -7,17 +7,20 @@
 // สัปดาห์ 2 วัน 1: ตารางใช้ TanStack Table (คอลัมน์อยู่ใน proposalColumns.tsx) · เรียงฝั่ง server ด้วย ?sort= ใน URL
 // สัปดาห์ 2 วัน 2: ตารางย้ายไป ProposalTable.tsx · เลือกหลายแถว + อนุมัติที่เลือก (useBulkApprove.ts)
 // สัปดาห์ 2 วัน 5: แถวที่เลือก + drawer อยู่ใน Zustand (proposalWorkspace.ts) · density อยู่ใน stores/tablePrefs.ts
+// สัปดาห์ 2 วัน 6: ปิด drawer / dialog ปฏิเสธ → คืน focus เอง (useReturnFocus) มีทางสำรองเป็นแถวในตาราง
 
 import { Box, Button, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material'
 import { hashKey, keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { proposalListQuery } from '../../api/proposals'
 import { proposalKeys } from '../../api/queryKeys'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
 import { QueryBoundary } from '../../components/QueryBoundary'
 import type { OrderProposal, Paginated } from '../../domain/types'
+import type { GridHandle } from '../../hooks/useGridNavigation'
+import { useReturnFocus } from '../../hooks/useReturnFocus'
 import { useCan } from '../session/session'
 import { BulkResultAlert } from './BulkResultAlert'
 import { DecisionFailureSnackbar } from './DecisionFailureSnackbar'
@@ -70,6 +73,19 @@ export function ProposalsPage() {
   const bulk = useBulkApprove({ onApproved: deselect })
   const pendingIds = new Set([...decision.pendingIds, ...bulk.pendingIds])
 
+  // ---------- focus หลังปิด drawer / dialog ปฏิเสธ (วัน 6) ----------
+  // ปุ่มที่กดเปิดยังอยู่ → กลับไปที่ปุ่มนั้น (เหมือน MUI) · หายไปแล้ว → ให้ตาราง focus แถวนั้น หรือแถวที่มาแทนตำแหน่งเดิม
+  const gridRef = useRef<GridHandle>(null)
+  const drawerId = useProposalWorkspace((s) => s.drawerId)
+  useReturnFocus(
+    drawerId,
+    useCallback((id) => gridRef.current?.focus(id, 'id'), []),
+  )
+  useReturnFocus(
+    rejectingId,
+    useCallback((id) => gridRef.current?.focus(id, 'actions'), []),
+  )
+
   const actions: RowActions | null =
     canApprove || canReject
       ? {
@@ -116,6 +132,7 @@ export function ProposalsPage() {
           onSelectionChange={(next) => setSelection(selectionScope, next)}
           onBulkApprove={(ids) => bulk.approve(ids)}
           bulkPending={bulk.isPending}
+          gridHandle={gridRef}
         />
       </QueryBoundary>
 

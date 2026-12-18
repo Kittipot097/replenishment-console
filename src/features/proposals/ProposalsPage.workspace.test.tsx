@@ -11,13 +11,13 @@ import { server } from '../../mocks/node'
 import { TABLE_PREFS_KEY } from '../../stores/tablePrefs'
 import { createGate, loginAs, logout, renderRoute } from '../../test/utils'
 
-const findTable = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const findTable = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const checkbox = (id: string) => screen.getByRole('checkbox', { name: `เลือก ${id}` })
 const selectionStatus = () => screen.getByText(/^(ยังไม่ได้เลือก|เลือกแล้ว)/).textContent
 const detailsButton = (id: string) => screen.getByRole('button', { name: `ดูรายละเอียด ${id}` })
 const statusInTable = (id: string) => {
   const row = detailsButton(id).closest('tr')!
-  return within(row).getAllByRole('cell').at(-2)!.textContent
+  return within(row).getAllByRole('gridcell').at(-2)!.textContent
 }
 
 /** id ของแถวที่เลือกได้ (= รออนุมัติ) n แถวแรก */
@@ -94,10 +94,9 @@ describe('drawer รายละเอียด', () => {
     await waitFor(() => expect(within(dialog).getByText('อนุมัติแล้ว')).toBeInTheDocument())
     expect(within(dialog).queryByRole('button', { name: 'อนุมัติ' })).not.toBeInTheDocument()
 
-    // ปุ่มอนุมัติหายไปพร้อม focus → focus หล่นไป <body> ซึ่งอยู่นอก Modal (Escape ไม่ทำงาน)
-    // FocusTrap ของ MUI ดึงกลับเข้า drawer ทุก 50ms · ผู้ใช้จริงไม่ทันเห็น แต่ test กดเร็วกว่านั้น จึงต้องรอ
-    // focus ไปอยู่ที่กรอบ drawer ไม่ใช่จุดที่มีความหมาย → งานของวัน 6 (จัด focus ของ drawer)
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    // วัน 5: ปุ่มหายไปพร้อม focus → <body> (นอก Modal กด Escape ไม่ได้) ต้อง waitFor ให้ FocusTrap ดึงกลับมาที่กรอบ
+    // วัน 6: focus ย้ายไปที่บรรทัดสถานะทันทีใน render เดียวกัน (useFocusRescue) · รายละเอียดใน ProposalsPage.keyboard.test
+    expect(document.activeElement).not.toBe(document.body)
     // drawer เป็น modal: ส่วนอื่นของหน้าถูก aria-hidden → ต้องปิดก่อนถึงจะหาแถวในตารางด้วย role ได้
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -118,7 +117,7 @@ describe('อยู่ข้ามการออกจากหน้า (เ�
 
     // ปิด drawer ด้วย Escape ไม่ได้ (จะเปลี่ยน state) → ออกจากหน้าด้วย router ตรงๆ เหมือนกด back/ลิงก์
     await act(() => router.navigate({ to: '/exceptions' }))
-    await waitFor(() => expect(screen.queryByRole('table', { name: 'รายการใบเสนอสั่งของ' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('grid', { name: 'รายการใบเสนอสั่งของ' })).not.toBeInTheDocument())
 
     await act(() => router.history.back())
     // drawer เปิดอยู่ = ส่วนอื่นถูก aria-hidden → หา dialog ก่อน แล้วปิดค่อยดูตาราง
@@ -151,7 +150,7 @@ describe('density', () => {
     const user = userEvent.setup()
     const { router } = await renderRoute('/proposals')
     const grid = await findTable()
-    const firstCell = () => within(grid).getAllByRole('cell')[0]!
+    const firstCell = () => within(grid).getAllByRole('gridcell')[0]!
     expect(firstCell()).toHaveClass('MuiTableCell-sizeSmall')
 
     await user.click(screen.getByRole('button', { name: 'โปร่ง' }))

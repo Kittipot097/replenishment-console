@@ -13,7 +13,9 @@ interface Props {
 
 export function RejectDialog({ proposalId, onCancel, onConfirm }: Props) {
   return (
-    <Dialog open={proposalId !== null} onClose={onCancel} fullWidth maxWidth="sm">
+    // disableRestoreFocus: หน้าคืน focus เอง (useReturnFocus) เพราะปุ่มปฏิเสธที่กดเปิดหายไปทันทีที่สถานะเปลี่ยน
+    // (ไม่ใส่ก็ยังได้ผลเดียวกัน เพราะของ MUI ทำก่อนแล้ว hook ทำต่อเมื่อ focus อยู่ที่ body · ใส่ไว้ให้มีเจ้าของคนเดียว)
+    <Dialog open={proposalId !== null} onClose={onCancel} fullWidth maxWidth="sm" disableRestoreFocus>
       {/* key: เปิด dialog ของรายการใหม่ = ฟอร์มใหม่ ช่องเหตุผลว่างเสมอ */}
       {proposalId && <RejectForm key={proposalId} proposalId={proposalId} onCancel={onCancel} onConfirm={onConfirm} />}
     </Dialog>

@@ -13,9 +13,9 @@ import { createGate, loginAs, logout, renderRoute } from '../../test/utils'
 
 const APPROVE = '*/api/proposals/:id/approve'
 
-const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
-const rowOf = (id: string) => screen.getByRole('cell', { name: id }).closest('tr')!
-const statusOf = (id: string) => within(rowOf(id)).getAllByRole('cell').at(-2)!.textContent
+const table = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
+const rowOf = (id: string) => screen.getByRole('gridcell', { name: id }).closest('tr')!
+const statusOf = (id: string) => within(rowOf(id)).getAllByRole('gridcell').at(-2)!.textContent
 const approveButton = (id: string) => within(rowOf(id)).queryByRole('button', { name: `อนุมัติ ${id}` })
 const savingIndicator = (id: string) => within(rowOf(id)).queryByRole('progressbar', { name: `กำลังบันทึก ${id}` })
 

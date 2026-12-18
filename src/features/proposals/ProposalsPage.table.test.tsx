@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
 import { currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
 
-const findTable = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const findTable = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 
 /** หัวคอลัมน์ตามป้ายที่เห็น (textContent อาจมี "(กรองอยู่)" ต่อท้าย จึงเทียบแค่ส่วนต้น) */
 function header(label: string) {
-  const headers = within(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })).getAllByRole('columnheader')
+  const headers = within(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })).getAllByRole('columnheader')
   const found = headers.find((h) => h.textContent?.startsWith(label))
   if (!found) throw new Error(`ไม่พบคอลัมน์ ${label}`)
   return found
@@ -19,7 +19,7 @@ function header(label: string) {
 
 /** ค่าที่แสดงในคอลัมน์นั้นของทุกแถว ตามลำดับบนจอ */
 function columnValues(label: string) {
-  const table = screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+  const table = screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
   const index = within(table).getAllByRole('columnheader').indexOf(header(label))
   return within(table)
     .getAllByRole('row')

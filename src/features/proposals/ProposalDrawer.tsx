@@ -6,7 +6,12 @@
 //   สถานะหลังกดอนุมัติใน drawer    → useProposalDecision แก้ cache ของ detail ด้วย (updateProposalInCache)
 //   ปุ่มที่แสดง                    → สิทธิ์ (session) + state machine เหมือนปุ่มในแถว
 //
-// focus: MUI Drawer (Modal) ย้าย focus เข้า drawer ตอนเปิด และคืนไปที่ปุ่มที่กดเปิดตอนปิด · จัดละเอียดในวัน 6
+// focus (วัน 6):
+//   เปิด  → หัวเรื่อง (h2 tabIndex=-1) · ค่าเริ่มต้นของ MUI คือกรอบ drawer ทั้งกล่อง: screen reader อ่านชื่อ dialog ได้
+//          แต่กด Tab แล้วไปปุ่ม "ปิด" ซึ่งอยู่ก่อนเนื้อหา · เริ่มที่หัวเรื่อง = อ่านลงไปตามลำดับได้เลย (APG: dialog ที่เนื้อหายาว)
+//   อนุมัติ/ปฏิเสธ → ปุ่มหายไป (สถานะเปลี่ยน) → focus ไปที่บรรทัดสถานะ (useFocusRescue) ไม่หล่นไป <body>
+//          ผู้ใช้ได้ยิน "อนุมัติแล้ว กำลังบันทึก" = รู้ผลของสิ่งที่เพิ่งกด · Escape ยังปิดได้ทันที
+//   ปิด  → หน้าเป็นคนคืน focus (disableRestoreFocus + useReturnFocus ใน ProposalsPage) เพราะแถวที่กดเปิดอาจหายไปแล้ว
 
 import {
   Alert,
@@ -27,11 +32,12 @@ import {
 } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { createLink } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { proposalDetailQuery, type ProposalDetail } from '../../api/proposals'
 import { describeError } from '../../components/describeError'
 import { StatusChip } from '../../components/StatusChip'
 import { canTransition } from '../../domain/replenishment'
+import { useFocusRescue } from '../../hooks/useFocusRescue'
 import type { RowActions } from './proposalColumns'
 import { useProposalWorkspace } from './proposalWorkspace'
 
@@ -59,11 +65,14 @@ export function ProposalDrawer({ actions, pendingIds }: Props) {
       anchor="right"
       open={drawerId !== null}
       onClose={close}
+      disableRestoreFocus
       slotProps={{
         paper: { sx: { width: { xs: '100%', sm: 440 } }, role: 'dialog', 'aria-labelledby': DRAWER_TITLE_ID },
       }}
     >
-      {shownId && <DrawerContent id={shownId} actions={actions} pending={pendingIds.has(shownId)} onClose={close} />}
+      {shownId && (
+        <DrawerContent key={shownId} id={shownId} actions={actions} pending={pendingIds.has(shownId)} onClose={close} />
+      )}
     </Drawer>
   )
 }
@@ -82,11 +91,27 @@ function DrawerContent({
   const query = useQuery(proposalDetailQuery(id))
   const p = query.data
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
+
+  // effect ของลูกทำก่อนของแม่: FocusTrap ของ MUI (แม่) เห็นว่า focus อยู่ใน drawer แล้ว จึงไม่ย้ายไปที่กรอบ
+  useEffect(() => titleRef.current?.focus(), [])
+  useFocusRescue(rootRef, () => statusRef.current ?? titleRef.current)
+
   return (
-    <Stack spacing={2} sx={{ p: 2 }}>
+    <Stack ref={rootRef} spacing={2} sx={{ p: 2 }}>
       <Stack direction="row" sx={{ alignItems: 'flex-start' }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography id={DRAWER_TITLE_ID} variant="h6" component="h2">
+          <Typography
+            ref={titleRef}
+            id={DRAWER_TITLE_ID}
+            variant="h6"
+            component="h2"
+            tabIndex={-1}
+            // ไม่ใส่เส้นขอบตอน focus: หัวเรื่องกดอะไรไม่ได้และไม่อยู่ในลำดับ Tab · มีขอบแล้วดูเหมือนปุ่ม
+            sx={{ '&:focus': { outline: 'none' } }}
+          >
             {p ? `${p.sku} · ${p.productName}` : id}
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -118,13 +143,23 @@ function DrawerContent({
           โหลดรายละเอียดไม่ได้ · {describeError(query.error).title}
         </Alert>
       ) : (
-        <Details p={p} actions={actions} pending={pending} />
+        <Details p={p} actions={actions} pending={pending} statusRef={statusRef} />
       )}
     </Stack>
   )
 }
 
-function Details({ p, actions, pending }: { p: ProposalDetail; actions: RowActions | null; pending: boolean }) {
+function Details({
+  p,
+  actions,
+  pending,
+  statusRef,
+}: {
+  p: ProposalDetail
+  actions: RowActions | null
+  pending: boolean
+  statusRef: RefObject<HTMLDivElement | null>
+}) {
   // พอขายกี่วัน: (คงเหลือ + กำลังมา) / คาดการณ์ต่อวัน · คาดการณ์ 0 = หารไม่ได้ ไม่ใช่ "พอตลอดไป"
   const coverDays = p.forecastDaily > 0 ? (p.onHand + p.onOrder) / p.forecastDaily : null
   const showApprove = actions?.canApprove && canTransition(p.status, 'approve')
@@ -132,7 +167,19 @@ function Details({ p, actions, pending }: { p: ProposalDetail; actions: RowActio
 
   return (
     <>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      {/* tabIndex=-1: ไม่อยู่ในลำดับ Tab แต่ใช้เป็นที่วาง focus หลังปุ่มอนุมัติ/ปฏิเสธหายไป */}
+      <Stack
+        ref={statusRef}
+        tabIndex={-1}
+        direction="row"
+        spacing={1}
+        sx={{
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          borderRadius: 1,
+          '&:focus-visible': { outline: 2, outlineColor: 'primary.main' },
+        }}
+      >
         <StatusChip status={p.status} />
         {pending && <CircularProgress size={14} aria-label={`กำลังบันทึก ${p.id}`} />}
       </Stack>

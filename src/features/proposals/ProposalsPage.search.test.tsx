@@ -9,7 +9,7 @@ import { server } from '../../mocks/node'
 import { columnTexts, createGate, currentSearch, loginAs, logout, renderRoute } from '../../test/utils'
 
 const searchBox = () => screen.getByRole('searchbox', { name: 'ค้นหา SKU หรือชื่อสินค้า' })
-const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const table = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const firstRowId = async () => columnTexts(await table(), 'ID')[0]
 
 /** ดักคำค้นของทุก request ที่ไป /api/proposals */

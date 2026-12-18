@@ -15,14 +15,14 @@ import { columnTexts, createGate, loginAs, logout, renderRoute } from '../../tes
 const PENDING_ONLY = '/proposals?status=%5B%22PENDING_APPROVAL%22%5D'
 const BULK = '*/api/proposals/bulk-approve'
 
-const findTable = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const findTable = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const checkbox = (id: string) => screen.getByRole('checkbox', { name: `เลือก ${id}` })
 const selectAllOnPage = () => screen.getByRole('checkbox', { name: 'เลือกทุกแถวที่อนุมัติได้ในหน้านี้' })
 const selectionStatus = () => screen.getByText(/^(ยังไม่ได้เลือก|เลือกแล้ว)/).textContent
 const bulkButton = () => screen.getByRole('button', { name: /^(อนุมัติ [\d,]+ รายการ|กำลังอนุมัติ…)$/ })
 const rowOf = (id: string) => checkbox(id).closest('tr')!
 const statusOf = (id: string) => {
-  const table = screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+  const table = screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
   return columnTexts(table, 'สถานะ')[columnTexts(table, 'ID').indexOf(id)]
 }
 
@@ -334,36 +334,53 @@ describe('คีย์บอร์ดอย่างเดียว (เกณ�
     const calls = spyBulk()
     await renderRoute('/proposals')
     await findTable()
-    let presses = 0
+    // นับแยก: Tab (เทียบกับวัน 2 ที่นับเฉพาะ Tab) กับปุ่มอื่น (ลูกศร Space Enter)
+    const tabs = { filter: 0, toGrid: 0, toApprove: 0 }
+    let otherKeys = 0
 
     // 1) ฟิลเตอร์: กลุ่มปุ่มสถานะนับเป็นจุดหยุด Tab "จุดเดียว" (roving tabindex ของ MUI ToggleButtonGroup)
     //    Tab เข้ากลุ่ม → ลูกศรขวาไปที่ "รออนุมัติ" → Space
     //    (ครั้งแรกเขียน test ให้กด Tab ไปหาปุ่ม "รออนุมัติ" ตรงๆ แล้วไม่เจอ เพราะ Tab ออกจากกลุ่มไปเลย)
-    presses += await tabTo(user, (el) => el.closest('[aria-label="กรองตามสถานะ"]') !== null)
-    while (document.activeElement?.textContent !== 'รออนุมัติ') await user.keyboard('{ArrowRight}')
+    tabs.filter = await tabTo(user, (el) => el.closest('[aria-label="กรองตามสถานะ"]') !== null)
+    while (document.activeElement?.textContent !== 'รออนุมัติ') {
+      await user.keyboard('{ArrowRight}')
+      otherKeys++
+    }
     await user.keyboard(' ')
+    otherKeys++
     await waitForFreshData()
     expect(screen.getByRole('button', { name: 'รออนุมัติ' })).toHaveAttribute('aria-pressed', 'true')
 
-    // 2) เลือก 10 แถว: Tab ไปช่องเลือกของแถวถัดไปทีละแถว แล้วกด Space
+    // 2) เลือก 10 แถว (วัน 6: ตารางเป็น grid)
+    //    Tab ครั้งเดียวเข้าตาราง → อยู่ที่ช่องเลือกของแถวแรก (เซลล์ที่มีปุ่มเดียว focus ปุ่มเลย) → Space · ↓ · Space …
+    tabs.toGrid = await tabTo(user, isRowCheckbox)
     const chosen: string[] = []
     for (let i = 0; i < 10; i++) {
-      presses += await tabTo(user, (el) => isRowCheckbox(el) && !chosen.includes(el.getAttribute('aria-label')!))
+      if (i > 0) {
+        await user.keyboard('{ArrowDown}')
+        otherKeys++
+      }
+      expect(isRowCheckbox(document.activeElement!)).toBe(true) // ↓ ยังอยู่คอลัมน์เดิม
       chosen.push(document.activeElement!.getAttribute('aria-label')!)
       await user.keyboard(' ')
+      otherKeys++
     }
     expect(selectionStatus()).toBe('เลือกแล้ว 10 รายการ')
+    expect(new Set(chosen).size).toBe(10)
 
-    // 3) อนุมัติ: ปุ่มอยู่เหนือตาราง → Shift+Tab ย้อนขึ้นไป แล้วกด Enter
-    presses += await tabTo(user, (el) => el.textContent === 'อนุมัติ 10 รายการ', true)
+    // 3) อนุมัติ: ปุ่มอยู่เหนือตาราง → Shift+Tab ย้อนขึ้นไป (ทั้งตารางเป็นจุดหยุดเดียว จึงออกได้ในครั้งเดียว) แล้วกด Enter
+    tabs.toApprove = await tabTo(user, (el) => el.textContent === 'อนุมัติ 10 รายการ', true)
     await user.keyboard('{Enter}')
+    otherKeys++
 
     // สำเร็จทั้งหมด หรือบางส่วน (ถ้ามี id ลงท้ายด้วย 7 อยู่ใน 10 แถวนั้น)
     await screen.findByText(/^อนุมัติแล้ว \d+ (จาก 10 )?รายการ/)
     expect(calls.bulk).toHaveLength(1)
     expect(calls.bulk[0]).toEqual(chosen.map((label) => label.replace('เลือก ', '')))
-    // วัดเมื่อ 2026-12-16 (โหมด dev มีแผง ErrorLab/QueryLab ด้วย): ฟิลเตอร์ 6 · เลือก 10 แถว 43 · ย้อนไปปุ่มอนุมัติ 37 = 86 ครั้ง
-    // แต่ละแถวมี 3 จุดหยุด (ช่องเลือก อนุมัติ ปฏิเสธ) → วัน 6 ลดด้วยการเลื่อนในตารางด้วยลูกศร (role="grid")
-    expect(presses).toBeLessThan(150)
+    // วัน 2 (ทุกปุ่มในตารางอยู่ในลำดับ Tab) นับเฉพาะ Tab ได้ 86: ฟิลเตอร์ 6 · เลือก 10 แถว 43 · ย้อนไปปุ่มอนุมัติ 37
+    // วัน 6 (grid): ตัวเลขจริงใน notes week2-day6
+    // ย้อนกลับขึ้นไปต้องใช้ Tab ไม่กี่ครั้ง: ถ้าปุ่มในตาราง (อนุมัติ/ปฏิเสธ/ID ของทุกแถว) กลับเข้าลำดับ Tab ตัวเลขนี้จะเป็นหลักสิบ
+    expect(tabs.toApprove).toBeLessThanOrEqual(5)
+    console.info(`[keyboard-flow] tabs=${JSON.stringify(tabs)} otherKeys=${otherKeys}`)
   })
 })

@@ -35,7 +35,7 @@ function countProposalRequests() {
   return counter
 }
 
-const table = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const table = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const searchBox = () => screen.getByRole('searchbox', { name: 'ค้นหา SKU หรือชื่อสินค้า' })
 
 beforeEach(() => loginAs('viewer'))
@@ -96,7 +96,7 @@ describe('Error Boundary (QueryBoundary)', () => {
     await renderRoute('/proposals', { queryClient: appQueryClient() })
 
     await screen.findByRole('alert')
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument()
     // ทั้งส่วนที่อยู่ใน boundary ถูกแทนที่ (รวมแผง Query lab) ไม่ใช่แค่ตาราง → ยืนยันว่ามาจาก throwOnError
     expect(screen.queryByLabelText('Query lab')).not.toBeInTheDocument()
     expect(searchBox()).toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('Error Boundary (QueryBoundary)', () => {
     await queryClient.refetchQueries({ queryKey: ['proposals'] })
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('ระบบขัดข้องชั่วคราว'))
-    expect(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })).toBeInTheDocument()
+    expect(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })).toBeInTheDocument()
   })
 })
 

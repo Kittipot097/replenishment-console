@@ -9,6 +9,11 @@
 //   columnVisibility, columnSizing     → localStorage     (ความชอบส่วนตัว อยู่ข้าม refresh · ดู columnPrefs.ts)
 //   columnPinning                      → ค่าคงที่          (การออกแบบ ไม่ใช่ตัวเลือกของผู้ใช้)
 //   columnResizing (ระหว่างลาก)          → ในตารางเอง       (ไม่มีใครอื่นต้องรู้ จึงไม่ควบคุมจากข้างนอก)
+//   เซลล์ที่ active (ลูกศร)                → ref ใน useGridNavigation (ไม่ใช่ state: กดลูกศรแล้วไม่ต้อง render ใหม่) วัน 6
+//
+// วัน 6 (accessibility): ตารางเป็น role="grid" เลื่อนด้วยลูกศร เป็นจุดหยุด Tab จุดเดียว (hooks/useGridNavigation.ts)
+//   ส่ง handle (gridHandle) ให้หน้าเรียก focus แถวที่ต้องการได้ หลังปิด drawer / dialog ปฏิเสธ (ดู useReturnFocus)
+//   หัวคอลัมน์: Shift + ←/→ ปรับความกว้าง (ที่จับลากใช้ได้แค่เมาส์ ค้างมาจากวัน 2)
 
 import {
   Box,
@@ -38,8 +43,19 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react'
 import { DensityToggle } from '../../components/DensityToggle'
+import { useFocusRescue } from '../../hooks/useFocusRescue'
+import { useGridNavigation, type GridHandle } from '../../hooks/useGridNavigation'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
 import { ColumnMenu } from './ColumnMenu'
@@ -71,6 +87,8 @@ export interface ProposalTableProps {
   onSortChange: (sort: ProposalSort) => void
   onPageChange: (page: number) => void
   onPageSizeChange: (size: ProposalSearch['pageSize']) => void
+  /** หน้าใช้ย้าย focus เข้าตาราง (หลังปิด drawer / dialog) · ตารางรู้ตำแหน่ง active จึงหาแถวที่มาแทนได้ */
+  gridHandle?: Ref<GridHandle>
 }
 
 // options ที่ไม่เปลี่ยนเลย อยู่นอก component (reference เดิมทุก render)
@@ -78,6 +96,20 @@ const getRowId = (p: OrderProposal) => p.id
 const columnPinning: ColumnPinningState = { start: [...PINNED_START], end: [] }
 // เลือกได้เฉพาะแถวที่ state machine ยอมให้อนุมัติ (กฎเดียวกับปุ่มอนุมัติของแถว และกับเซิร์ฟเวอร์)
 const canSelectRow = (row: Row<Features, OrderProposal>) => canTransition(row.original.status, 'approve')
+
+export const GRID_ID = 'proposal-grid'
+const RESIZE_HINT_ID = 'proposal-grid-resize-hint'
+/** Shift + ลูกศร 1 ครั้ง ปรับกี่ px */
+export const RESIZE_STEP = 10
+/** ซ่อนจากตาแต่ screen reader ยังอ่าน (แบบเดียวกับ visuallyHidden ของ MUI ซึ่งอยู่ใน @mui/utils ที่ไม่ได้ติดตั้งตรง) */
+const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const
 
 /**
  * ตาราง "ควบคุมจากภายนอก" (controlled): state ทุกชิ้นที่คนอื่นต้องรู้ส่งเข้ามา และทุกการเปลี่ยนแปลงส่งกลับออกไป
@@ -96,6 +128,7 @@ export function ProposalTable({
   onSortChange,
   onPageChange,
   onPageSizeChange,
+  gridHandle,
 }: ProposalTableProps) {
   // ---------- state จาก URL (วัน 1) ----------
   // state ที่แปลงจาก URL ต้อง memo: เป็น object/array ใหม่ทุก render ถ้าไม่ memo
@@ -195,11 +228,49 @@ export function ProposalTable({
 
   const density = useTablePrefs((s) => s.density)
   const selectedIds = Object.keys(selection)
-  const lastPinnedId = table.getStartVisibleLeafColumns().at(-1)?.id
+  const pinnedColumns = table.getStartVisibleLeafColumns()
+  const lastPinnedId = pinnedColumns.at(-1)?.id
+
+  // ---------- คีย์บอร์ด (วัน 6) ----------
+  const gridRef = useRef<HTMLTableElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const grid = useGridNavigation(gridRef)
+
+  // focus() เลื่อนกล่องให้เห็นเซลล์เอง แต่ไม่รู้ว่าหัวตาราง (sticky) กับคอลัมน์ปักหมุดบังอยู่
+  // → กดลูกศรลงจนสุดจอ เซลล์ที่ focus อยู่ใต้หัวตาราง มองไม่เห็นว่าอยู่แถวไหน
+  // scroll-padding บอกเบราว์เซอร์ให้เว้นที่ส่วนนั้นตอนเลื่อนหา element (ความสูงหัวตารางขึ้นกับ density จึงวัดจริง)
+  useLayoutEffect(() => {
+    const head = gridRef.current?.tHead
+    if (containerRef.current && head) containerRef.current.style.scrollPaddingTop = `${head.offsetHeight}px`
+  })
+  const pinnedWidth = pinnedColumns.reduce((sum, c) => sum + c.getSize(), 0)
+
+  useImperativeHandle(gridHandle, () => ({ focus: grid.focus }), [grid])
+
+  // กด "อนุมัติ 10 รายการ" → ปุ่มเป็น disabled ระหว่างรอ → Chrome ย้าย focus ไป <body> (เจอในเบราว์เซอร์ jsdom ไม่ย้าย)
+  // → ส่งกลับเข้าตารางที่เดิม: ผลอนุมัติ screen reader อ่านเองจาก role="alert" ของ BulkResultAlert ไม่ต้องย้าย focus ไปหา
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  useFocusRescue(toolbarRef, grid.activeTarget)
+
+  // Shift + ←/→ ที่หัวคอลัมน์ = ปรับความกว้าง · ทำก่อน grid (preventDefault แล้ว grid ไม่เลื่อนเซลล์)
+  const [announcement, setAnnouncement] = useState('')
+  function onHeaderKeyDown(e: KeyboardEvent, column: ProposalColumn) {
+    if (!e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !column.getCanResize()) return
+    e.preventDefault()
+    const { minSize = 0, maxSize = Infinity, header } = column.columnDef
+    const size = Math.min(
+      maxSize,
+      Math.max(minSize, column.getSize() + (e.key === 'ArrowRight' ? 1 : -1) * RESIZE_STEP),
+    )
+    // ผ่าน onColumnSizingChange เหมือนการลาก → บันทึกลง localStorage ด้วย effect เดิม
+    table.setColumnSizing((old) => ({ ...old, [column.id]: size }))
+    setAnnouncement(`${typeof header === 'string' ? header : column.id} กว้าง ${size} พิกเซล`)
+  }
 
   return (
     <>
       <Stack
+        ref={toolbarRef}
         direction="row"
         spacing={1}
         useFlexGap
@@ -221,17 +292,39 @@ export function ProposalTable({
       </Stack>
 
       {/* stale = กำลังแสดงข้อมูลของหน้าก่อนระหว่างรอหน้าใหม่ → ทำให้จางลงและบอก screen reader ว่ากำลังโหลด */}
-      <TableContainer sx={{ maxHeight: 600, opacity: stale ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={stale}>
+      <TableContainer
+        ref={containerRef}
+        sx={{ maxHeight: 600, opacity: stale ? 0.5 : 1, transition: 'opacity 150ms', scrollPaddingLeft: pinnedWidth }}
+        aria-busy={stale}
+      >
         {/* DOM ต้องกว้างเท่ากับที่ตารางคำนวณไว้พอดี ไม่อย่างนั้นระยะของคอลัมน์ที่ปักหมุด (left) จะไม่ตรงกับตำแหน่งจริง
             → table-layout: fixed + ความกว้างรวมเป็น px + ความกว้างแต่ละคอลัมน์ที่ <col>
             ทำไม <col> ไม่ใช่ width ที่ th/td: ลองใส่ที่ th/td แล้ว Chrome ให้คอลัมน์เลือกแถวกว้าง 28px แทน 48px
             และขยายคอลัมน์อื่น 1.22% ทุกคอลัมน์ (วัดในเบราว์เซอร์ · jsdom ไม่คำนวณ layout จึง test ไม่เห็น)
             ใส่ <colgroup> แล้วตรงทุกคอลัมน์ (ตาม CSS 2.1 §17.5.2.1: fixed layout อ่านความกว้างจาก col ก่อน แล้วค่อยแถวแรก) */}
+        {/* role="grid": บอก screen reader ว่าเป็นตารางที่โต้ตอบได้ (ลูกศรเลื่อนเซลล์) ไม่ใช่ตารางอ่านอย่างเดียว
+            · aria-rowcount/aria-rowindex: แถวนี้คือแถวที่เท่าไรของทั้งหมด (ไม่ใช่ของหน้านี้)
+            · aria-multiselectable + aria-selected ที่แถว: อ่านว่า "เลือกแล้ว" ที่แถว ไม่ต้องหา checkbox */}
         <Table
+          ref={gridRef}
+          id={GRID_ID}
+          role="grid"
+          aria-label="รายการใบเสนอสั่งของ"
+          aria-rowcount={total + 1}
+          aria-multiselectable={canSelect || undefined}
+          onKeyDown={grid.onKeyDown}
+          onFocus={grid.onFocus}
           size={density === 'compact' ? 'small' : 'medium'}
           stickyHeader
-          aria-label="รายการใบเสนอสั่งของ"
-          sx={{ tableLayout: 'fixed', width: table.getTotalSize() }}
+          sx={{
+            tableLayout: 'fixed',
+            width: table.getTotalSize(),
+            '& td:focus-visible, & th:focus-visible': {
+              outline: 2,
+              outlineColor: 'primary.main',
+              outlineOffset: -2,
+            },
+          }}
         >
           <colgroup>
             {table
@@ -243,10 +336,12 @@ export function ProposalTable({
           </colgroup>
           <TableHead>
             {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id}>
+              <TableRow key={group.id} data-row-key="header" aria-rowindex={1}>
                 {group.headers.map((header) => {
                   const column = header.column
                   const sorted = column.getIsSorted()
+                  // คำใบ้ปรับความกว้าง ผูกกับสิ่งที่ได้ focus: ปุ่มเรียง (ถ้าเรียงได้) หรือตัวหัวคอลัมน์
+                  const hint = column.getCanResize() ? RESIZE_HINT_ID : undefined
                   return (
                     // sortDirection → MUI ใส่ aria-sort ให้ th: screen reader อ่านว่าเรียงคอลัมน์นี้อยู่
                     <TableCell
@@ -255,10 +350,14 @@ export function ProposalTable({
                       sortDirection={sorted}
                       padding={column.id === 'select' ? 'checkbox' : 'normal'}
                       sx={cellSx(column, { header: true, lastPinnedId })}
+                      data-col={column.id}
+                      aria-describedby={column.getCanSort() ? undefined : hint}
+                      onKeyDown={(e) => onHeaderKeyDown(e, column)}
                     >
                       {column.getCanSort() ? (
-                        // TableSortLabel เป็นปุ่ม → กด Tab มาแล้วกด Enter/Space ได้
+                        // TableSortLabel เป็นปุ่ม → เลื่อนมาด้วยลูกศรแล้วกด Enter/Space ได้
                         <TableSortLabel
+                          aria-describedby={hint}
                           active={sorted !== false}
                           direction={sorted || column.getFirstSortDir()}
                           onClick={column.getToggleSortingHandler()}
@@ -283,11 +382,22 @@ export function ProposalTable({
             ))}
           </TableHead>
           <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} hover selected={row.getIsSelected()}>
+            {table.getRowModel().rows.map((row, i) => (
+              <TableRow
+                key={row.id}
+                hover
+                selected={row.getIsSelected()}
+                data-row-key={row.id}
+                aria-rowindex={pagination.pageIndex * pagination.pageSize + i + 2}
+                aria-selected={canSelect && row.getCanSelect() ? row.getIsSelected() : undefined}
+              >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell
                     key={cell.id}
+                    // ตาม HTML-AAM <td> ใน table role="grid" เป็น gridcell เอง (Chrome ทำ) แต่ aria-query ที่ Testing Library ใช้
+                    // ยังแปลงเป็น cell · ใส่ตรงๆ ไม่ต้องพึ่งว่าเครื่องมือแต่ละตัวอ่าน HTML-AAM ครบไหม
+                    role="gridcell"
+                    data-col={cell.column.id}
                     align={cell.column.columnDef.meta?.align}
                     padding={cell.column.id === 'select' ? 'checkbox' : 'normal'}
                     sx={cellSx(cell.column, { header: false, lastPinnedId })}
@@ -300,6 +410,12 @@ export function ProposalTable({
           </TableBody>
         </Table>
       </TableContainer>
+      <Box component="span" id={RESIZE_HINT_ID} hidden>
+        กด Shift พร้อมลูกศรซ้ายหรือขวาเพื่อปรับความกว้างคอลัมน์
+      </Box>
+      <Box role="status" sx={visuallyHidden}>
+        {announcement}
+      </Box>
       <TablePagination
         component="div"
         count={table.getRowCount()}
@@ -359,7 +475,7 @@ function cellSx(
  * - ดับเบิลคลิก: กลับเป็นความกว้างเริ่มต้น
  * - aria-hidden และไม่อยู่ในลำดับ Tab: ครั้งแรกทำเป็น role="separator" ที่กดลูกศรได้ แต่ test พบว่า aria-label ของมัน
  *   ไปต่อท้ายชื่อหัวคอลัมน์ (screen reader อ่าน "สถานะ ความกว้างคอลัมน์ สถานะ") และเพิ่มจุดหยุด Tab อีก 11 จุดก่อนถึงแถวแรก
- *   ปรับความกว้างด้วยคีย์บอร์ดย้ายไปทำวัน 6 (เลื่อนในตารางด้วยลูกศร) · ตอนนี้ "คืนค่าเริ่มต้น" ในเมนูคอลัมน์ใช้คีย์บอร์ดได้
+ * - วัน 6: คีย์บอร์ดใช้ Shift + ←/→ ที่หัวคอลัมน์แทน (onHeaderKeyDown) · ที่จับนี้ยังเป็นของเมาส์อย่างเดียว
  */
 function ResizeHandle({ column, onMouseDown }: { column: ProposalColumn; onMouseDown: (event: unknown) => void }) {
   return (

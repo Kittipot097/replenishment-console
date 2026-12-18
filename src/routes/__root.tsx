@@ -62,7 +62,9 @@ function RootLayout() {
         </Toolbar>
       </AppBar>
 
-      <Container maxWidth="xl" sx={{ py: 3 }}>
+      {/* <main>: landmark ของเนื้อหาหลัก · screen reader กระโดดมาได้ด้วยปุ่มเดียว (ข้ามเมนูด้านบน)
+          ก่อนวัน 6 เป็น <div> → axe: region "เนื้อหาไม่อยู่ใน landmark" ทุกหน้า */}
+      <Container component="main" maxWidth="xl" sx={{ py: 3 }}>
         <Outlet />
       </Container>
 

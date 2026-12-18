@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loginAs, logout, renderRoute } from '../../test/utils'
 import { COLUMN_PREFS_KEY } from './columnPrefs'
 
-const findTable = () => screen.findByRole('table', { name: 'รายการใบเสนอสั่งของ' })
+const findTable = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const headerTexts = () =>
-  within(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' }))
+  within(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' }))
     .getAllByRole('columnheader')
     .map((h) => h.textContent)
 const header = (label: string) =>
-  within(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' }))
+  within(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' }))
     .getAllByRole('columnheader')
     .find((h) => h.textContent?.startsWith(label))!
 /** ความกว้างที่ตารางสั่ง (อยู่ที่ <col> · jsdom ไม่คำนวณ layout จึงอ่านได้แค่ค่าที่สั่ง ความกว้างจริงวัดในเบราว์เซอร์ ดู notes) */
@@ -157,10 +157,10 @@ describe('ปรับความกว้าง', () => {
     expect(colWidth('productName')).toBe('60px')
 
     // ความกว้างของ SKU เปลี่ยน → ไม่มีคอลัมน์ปักหมุดถัดจาก SKU แต่ตาราง (ความกว้างรวม) ต้องเปลี่ยนตาม
-    const before = getComputedStyle(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })).width
+    const before = getComputedStyle(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })).width
     drag('sku', 40)
     expect(colWidth('sku')).toBe('170px')
-    expect(getComputedStyle(screen.getByRole('table', { name: 'รายการใบเสนอสั่งของ' })).width).toBe(
+    expect(getComputedStyle(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })).width).toBe(
       `${parseFloat(before) + 40}px`,
     )
   })

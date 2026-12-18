@@ -6,6 +6,8 @@ import { resetDb } from '../mocks/db'
 import { server } from '../mocks/node'
 import { useProposalWorkspace } from '../features/proposals/proposalWorkspace'
 import { TABLE_PREFS_KEY, useTablePrefs } from '../stores/tablePrefs'
+// ?raw: Vite อ่านไฟล์เป็นข้อความ (ไม่ต้องเพิ่ม type ของ node ให้โค้ดแอปเพื่อใช้ fs)
+import indexHtml from '../../index.html?raw'
 
 // findBy* / waitFor รอได้นานสุดเท่าไร (ค่าเริ่มต้น 1000ms)
 // ขยายเป็น 3 วินาที เพราะเคยเจอ test ล้มแบบสุ่ม 1 ครั้ง ซึ่งน่าจะเกิดตอนเครื่องทำงานหนัก (ยังทำให้ล้มซ้ำไม่ได้ ดู docs/notes/week1-day2.md)
@@ -23,6 +25,11 @@ Element.prototype.scrollTo = function (this: Element, options?: ScrollToOptions 
   if (top !== undefined) this.scrollTop = top
   if (left !== undefined) this.scrollLeft = left
 } as Element['scrollTo']
+
+// jsdom เริ่มจาก document เปล่า ไม่ใช่ index.html ของเรา → axe ฟ้อง html-has-lang + document-title ทุกหน้า
+// ทั้งที่ของจริงมี · คัดลอกจาก index.html (ไม่พิมพ์ค่าซ้ำ): ถ้าใครลบ lang ออกจาก index.html, test axe ล้มด้วย (วัน 6)
+document.documentElement.lang = indexHtml.match(/<html[^>]*\slang="([^"]+)"/)?.[1] ?? ''
+document.title = indexHtml.match(/<title>([^<]*)<\/title>/)?.[1] ?? ''
 
 // test ต้องเร็วและไม่สุ่ม: ปิด latency และ error สุ่ม
 setMockConfig({ latency: '0', errorRate: 0 })

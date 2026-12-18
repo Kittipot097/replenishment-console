@@ -3,7 +3,16 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import type { ReactNode } from 'react'
 
+// สัปดาห์ 2 วัน 6: แก้ตามผล axe ในเบราว์เซอร์จริง (color-contrast · jsdom ตรวจไม่ได้)
+//   primary ค่าเริ่มต้น #1976d2 บนพื้นเทา: แถบเมนู #f5f5f5 = 4.22, แผงทดลอง #fafafa = 4.41 (เกณฑ์ข้อความปกติ 4.5:1)
+//   → #1565c0 (blue 800 ของ MUI): 5.27 / 5.51 · ปุ่มทึบตัวอักษรขาว 5.75
+//   contrastThreshold 4.5 (ค่าเริ่มต้น 3): MUI เลือกสีตัวอักษรบนพื้นสีให้ผ่าน 4.5 เอง
+//   ชิป warning ขาวบน #ed6c02 = 3.11 → ได้ตัวอักษรดำ 6.75 (MUI แนะนำค่านี้ในหน้า accessibility ของ palette)
 const theme = createTheme({
+  palette: {
+    primary: { main: '#1565c0' },
+    contrastThreshold: 4.5,
+  },
   typography: {
     fontFamily: ['system-ui', '-apple-system', '"Segoe UI"', '"Noto Sans Thai"', 'sans-serif'].join(','),
   },
