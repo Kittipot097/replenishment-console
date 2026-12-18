@@ -1,3 +1,5 @@
+// ต้องเป็นบรรทัดแรก: ติดตั้ง hook ที่นับการ render ก่อน react-dom โหลด (React อ่าน hook ครั้งเดียวตอนโหลด) · สัปดาห์ 3 วัน 1
+import './renderCounter'
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'

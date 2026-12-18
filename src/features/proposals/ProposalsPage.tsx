@@ -8,11 +8,13 @@
 // สัปดาห์ 2 วัน 2: ตารางย้ายไป ProposalTable.tsx · เลือกหลายแถว + อนุมัติที่เลือก (useBulkApprove.ts)
 // สัปดาห์ 2 วัน 5: แถวที่เลือก + drawer อยู่ใน Zustand (proposalWorkspace.ts) · density อยู่ใน stores/tablePrefs.ts
 // สัปดาห์ 2 วัน 6: ปิด drawer / dialog ปฏิเสธ → คืน focus เอง (useReturnFocus) มีทางสำรองเป็นแถวในตาราง
+// สัปดาห์ 3 วัน 1 (Profiler): หน้านี้ไม่อ่าน URL และแถวที่เลือกเองแล้ว ให้ component ที่ใช้ค่านั้นอ่านเอง (ProposalFilters,
+//   ProposalResultsSection) · เดิมเปลี่ยนตัวกรองหรือเลือก 1 แถว = render ทั้งหน้า ~6,000 component (ตัวเลขใน notes วันนี้)
 
 import { Box, Button, LinearProgress, Paper, Skeleton, Stack, Typography } from '@mui/material'
 import { hashKey, keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { proposalListQuery } from '../../api/proposals'
 import { proposalKeys } from '../../api/queryKeys'
 import { EmptyState } from '../../components/EmptyState'
@@ -40,15 +42,12 @@ import { useProposalWorkspace, useScopedSelection } from './proposalWorkspace'
 const routeApi = getRouteApi('/proposals')
 
 export function ProposalsPage() {
-  const search = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
-
-  // เฉพาะไว้ทดลอง: ปรับ staleTime ของหน้านี้จาก QueryLab
-  const [staleTime, setStaleTime] = useState(0)
 
   /**
    * เปลี่ยน search params = navigate ไป URL ใหม่ (push เข้า history จึงกด back ได้)
    * เปลี่ยนฟิลเตอร์หรือขนาดหน้า → กลับไปหน้า 1 เสมอ (หน้า 37 ของฟิลเตอร์เดิมอาจไม่มีในฟิลเตอร์ใหม่)
+   * ใช้ prev ของ navigate ไม่ใช่ search ของ render นี้ → หน้าไม่ต้องอ่าน (subscribe) URL เลย
    */
   function updateSearch(patch: Partial<ProposalSearch>, { replace = false }: { replace?: boolean } = {}) {
     const keepPage = Object.keys(patch).length === 1 && 'page' in patch
@@ -64,11 +63,7 @@ export function ProposalsPage() {
   const canReject = useCan('proposal:reject')
   const [rejectingId, setRejectingId] = useState<string | null>(null)
 
-  // แถวที่เลือก: ล้างเมื่อชุดตัวกรองเปลี่ยน (ไม่ล้างเมื่อเปลี่ยนหน้าหรือการเรียง) · เหตุผลอยู่ใน proposalWorkspace.ts
-  const selectionScope = hashKey([search.status, search.locationId, search.search])
-  const selection = useScopedSelection(selectionScope)
   // action ของ Zustand เป็นฟังก์ชันที่สร้างครั้งเดียว → selector คืน reference เดิมเสมอ ไม่ทำให้ render ใหม่
-  const setSelection = useProposalWorkspace((s) => s.setSelection)
   const deselect = useProposalWorkspace((s) => s.deselect)
   const bulk = useBulkApprove({ onApproved: deselect })
   const pendingIds = new Set([...decision.pendingIds, ...bulk.pendingIds])
@@ -86,22 +81,30 @@ export function ProposalsPage() {
     useCallback((id) => gridRef.current?.focus(id, 'actions'), []),
   )
 
-  const actions: RowActions | null =
-    canApprove || canReject
-      ? {
-          canApprove,
-          canReject,
-          // สั่งแถวนี้แยกแล้ว → เอาออกจากที่เลือก (ไม่อย่างนั้นกดอนุมัติที่เลือกต่อจะส่งแถวนี้ซ้ำ)
-          onApprove: (id) => {
-            deselect([id])
-            decision.decide({ id, action: 'approve' })
-          },
-          onReject: (id) => {
-            deselect([id])
-            setRejectingId(id)
-          },
-        }
-      : null
+  // useMemo ตัวเดียวของหน้านี้ และมีเหตุผล: actions ส่งถึงทุกแถวของตาราง แถวเป็น memo (ProposalTable.tsx)
+  // ถ้าสร้าง object ใหม่ทุก render → เปิด dialog ปฏิเสธ / มีแถวกำลังบันทึก (หน้า render) = ทุกแถว render ตาม
+  // ส่วน updateSearch / resetFilters ไม่ต้อง useCallback: ผู้รับ (ProposalFilters, ProposalResultsSection) ไม่ได้เป็น memo
+  // ใส่ไปก็ไม่ได้อะไร นอกจากโค้ดยาวขึ้นและ deps ที่ต้องดูแล
+  const decide = decision.decide // mutate ของ TanStack Query: reference เดิมตลอดอายุ component
+  const actions = useMemo<RowActions | null>(
+    () =>
+      canApprove || canReject
+        ? {
+            canApprove,
+            canReject,
+            // สั่งแถวนี้แยกแล้ว → เอาออกจากที่เลือก (ไม่อย่างนั้นกดอนุมัติที่เลือกต่อจะส่งแถวนี้ซ้ำ)
+            onApprove: (id) => {
+              deselect([id])
+              decide({ id, action: 'approve' })
+            },
+            onReject: (id) => {
+              deselect([id])
+              setRejectingId(id)
+            },
+          }
+        : null,
+    [canApprove, canReject, deselect, decide],
+  )
 
   return (
     <Stack spacing={2}>
@@ -109,32 +112,21 @@ export function ProposalsPage() {
         ใบเสนอสั่งของ (Proposals)
       </Typography>
 
-      <ProposalFilterBar value={search} onChange={updateSearch} onReset={resetFilters} />
+      <ProposalFilters onChange={updateSearch} onReset={resetFilters} />
 
       {import.meta.env.DEV && <ErrorLab />}
 
       {/* อยู่นอก QueryBoundary เหมือน DecisionFailureSnackbar: ผลของคำสั่งต้องไม่หายเพราะ list โหลดไม่ได้ */}
       <BulkResultAlert outcome={bulk.outcome} onRetry={(ids) => bulk.approve(ids)} onClose={bulk.dismiss} />
 
-      {/* boundary ครอบเฉพาะส่วนผลลัพธ์ ไม่ครอบทั้งหน้า: ถ้าโหลดไม่ได้ ผู้ใช้ยังเปลี่ยนฟิลเตอร์หรือกด back ได้
-          resetKeys = query key → ผู้ใช้เปลี่ยนฟิลเตอร์หรือหน้า = ข้อมูลชุดใหม่ ลองโหลดใหม่เองโดยไม่ต้องกดปุ่ม */}
-      <QueryBoundary resetKeys={[hashKey(proposalKeys.list(toProposalFilters(search)))]}>
-        <ProposalsResults
-          search={search}
-          staleTime={staleTime}
-          onStaleTimeChange={setStaleTime}
-          onPageChange={(page) => updateSearch({ page })}
-          onPageSizeChange={(pageSize) => updateSearch({ pageSize })}
-          onSortChange={(sort) => updateSearch({ sort })}
-          onResetFilters={resetFilters}
-          tableMeta={{ actions, pendingIds }}
-          selection={selection}
-          onSelectionChange={(next) => setSelection(selectionScope, next)}
-          onBulkApprove={(ids) => bulk.approve(ids)}
-          bulkPending={bulk.isPending}
-          gridHandle={gridRef}
-        />
-      </QueryBoundary>
+      <ProposalResultsSection
+        onSearchChange={updateSearch}
+        onResetFilters={resetFilters}
+        tableMeta={{ actions, pendingIds }}
+        onBulkApprove={bulk.approve}
+        bulkPending={bulk.isPending}
+        gridHandle={gridRef}
+      />
 
       {/* นอก QueryBoundary: drawer ใช้ query ของตัวเอง ไม่ต้องหายเมื่อ list โหลดไม่ได้ */}
       <ProposalDrawer actions={actions} pendingIds={pendingIds} />
@@ -156,13 +148,55 @@ export function ProposalsPage() {
   )
 }
 
-interface ResultsProps extends Omit<BodyProps, 'query'> {
-  staleTime: number
-  onStaleTimeChange: (ms: number) => void
+type SearchChange = (patch: Partial<ProposalSearch>, options?: { replace?: boolean }) => void
+
+/** อ่าน URL เองแทนหน้า: พิมพ์ค้นหาแล้ว URL เปลี่ยน → render แถบตัวกรอง ไม่ใช่ทั้งหน้า */
+function ProposalFilters({ onChange, onReset }: { onChange: SearchChange; onReset: () => void }) {
+  const search = routeApi.useSearch()
+  return <ProposalFilterBar value={search} onChange={onChange} onReset={onReset} />
+}
+
+interface SectionProps extends Pick<
+  BodyProps,
+  'tableMeta' | 'onBulkApprove' | 'bulkPending' | 'gridHandle' | 'onResetFilters'
+> {
+  onSearchChange: SearchChange
+}
+
+/**
+ * ส่วนผลลัพธ์: อ่าน URL และแถวที่เลือกเอง (ใกล้ที่ใช้ที่สุดที่ยังมี search ครบ)
+ * เลือก 1 แถว → render ส่วนนี้ลงไป ไม่ใช่ทั้งหน้า (drawer, dialog, snackbar, แถบตัวกรองไม่ render)
+ */
+function ProposalResultsSection({ onSearchChange, ...rest }: SectionProps) {
+  const search = routeApi.useSearch()
+
+  // แถวที่เลือก: ล้างเมื่อชุดตัวกรองเปลี่ยน (ไม่ล้างเมื่อเปลี่ยนหน้าหรือการเรียง) · เหตุผลอยู่ใน proposalWorkspace.ts
+  const selectionScope = hashKey([search.status, search.locationId, search.search])
+  const selection = useScopedSelection(selectionScope)
+  const setSelection = useProposalWorkspace((s) => s.setSelection)
+
+  return (
+    // boundary ครอบเฉพาะส่วนผลลัพธ์ ไม่ครอบทั้งหน้า: ถ้าโหลดไม่ได้ ผู้ใช้ยังเปลี่ยนฟิลเตอร์หรือกด back ได้
+    // resetKeys = query key → ผู้ใช้เปลี่ยนฟิลเตอร์หรือหน้า = ข้อมูลชุดใหม่ ลองโหลดใหม่เองโดยไม่ต้องกดปุ่ม
+    <QueryBoundary resetKeys={[hashKey(proposalKeys.list(toProposalFilters(search)))]}>
+      <ProposalsResults
+        search={search}
+        onPageChange={(page) => onSearchChange({ page })}
+        onPageSizeChange={(pageSize) => onSearchChange({ pageSize })}
+        onSortChange={(sort) => onSearchChange({ sort })}
+        selection={selection}
+        onSelectionChange={(next) => setSelection(selectionScope, next)}
+        {...rest}
+      />
+    </QueryBoundary>
+  )
 }
 
 /** ส่วนที่ใช้ข้อมูลจาก useQuery ทั้งหมด ต้องอยู่ "ใน" QueryBoundary เพราะ throwOnError จะ throw ระหว่าง render ของ component นี้ */
-function ProposalsResults({ search, staleTime, onStaleTimeChange, ...bodyProps }: ResultsProps) {
+function ProposalsResults({ search, ...bodyProps }: Omit<BodyProps, 'query'>) {
+  // เฉพาะไว้ทดลอง: ปรับ staleTime ของหน้านี้จาก QueryLab · state อยู่ที่นี่ (ที่เดียวที่ใช้) ไม่ใช่ที่หน้า
+  // ผลข้างเคียงที่ยอมรับ: อยู่ใน QueryBoundary → โหลดไม่ได้จน boundary แสดง error แล้วลองใหม่ ค่านี้กลับเป็น 0 (ของ lab เท่านั้น)
+  const [staleTime, setStaleTime] = useState(0)
   const query = useQuery({
     ...proposalListQuery(toProposalFilters(search)),
     staleTime,
@@ -184,7 +218,7 @@ function ProposalsResults({ search, staleTime, onStaleTimeChange, ...bodyProps }
           ? `พบ ${query.data.total.toLocaleString()} รายการ · หน้า ${search.page} จาก ${totalPages.toLocaleString()}`
           : ' '}
       </Typography>
-      <QueryLab query={query} staleTime={staleTime} onStaleTimeChange={onStaleTimeChange} />
+      <QueryLab query={query} staleTime={staleTime} onStaleTimeChange={setStaleTime} />
       <ProposalsBody query={query} search={search} {...bodyProps} />
     </Stack>
   )

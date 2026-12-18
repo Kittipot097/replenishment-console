@@ -18,6 +18,16 @@ const header = (label: string) =>
 /** ความกว้างที่ตารางสั่ง (อยู่ที่ <col> · jsdom ไม่คำนวณ layout จึงอ่านได้แค่ค่าที่สั่ง ความกว้างจริงวัดในเบราว์เซอร์ ดู notes) */
 const colWidth = (columnId: string) =>
   document.querySelector<HTMLElement>(`col[data-column="${columnId}"]`)?.style.width
+/**
+ * จำนวนเซลล์ของแต่ละแถวในตัวตาราง (ไม่นับหัว) · ต้องเท่ากับจำนวนหัวคอลัมน์เสมอ
+ * สัปดาห์ 3 วัน 1: แถวเป็น memo → ถ้าแถวไม่ render ตามตอนซ่อนคอลัมน์ หัวหายแต่เซลล์ยังอยู่ (ข้อมูลเลื่อนไปอยู่ใต้หัวผิดคอลัมน์)
+ * test เดิมดูแค่หัวคอลัมน์ จึงไม่เห็น (mutation M4 ใน notes วันนี้รอด)
+ */
+const bodyCellCounts = () =>
+  within(screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('gridcell').length)
 const stored = () => JSON.parse(localStorage.getItem(COLUMN_PREFS_KEY) ?? 'null')
 const columnButton = () => screen.getByRole('button', { name: /^คอลัมน์/ })
 
@@ -70,6 +80,7 @@ describe('ซ่อน/แสดงคอลัมน์', () => {
     await user.keyboard('{Escape}')
 
     expect(headerTexts()).not.toContain('สินค้า')
+    expect(new Set(bodyCellCounts())).toEqual(new Set([headerTexts().length]))
     expect(columnButton()).toHaveTextContent('คอลัมน์ (ซ่อน 1)')
     expect(stored()).toEqual({ version: 1, visibility: { productName: false }, sizing: {} })
 
@@ -82,6 +93,7 @@ describe('ซ่อน/แสดงคอลัมน์', () => {
     await user.click(columnButton())
     await user.click(screen.getByRole('menuitem', { name: /คืนค่าเริ่มต้น/ }))
     expect(headerTexts()).toContain('สินค้า')
+    expect(new Set(bodyCellCounts())).toEqual(new Set([headerTexts().length]))
     expect(stored()).toEqual({ version: 1, visibility: {}, sizing: {} })
   })
 

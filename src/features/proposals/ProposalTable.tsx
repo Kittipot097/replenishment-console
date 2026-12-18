@@ -14,6 +14,9 @@
 // วัน 6 (accessibility): ตารางเป็น role="grid" เลื่อนด้วยลูกศร เป็นจุดหยุด Tab จุดเดียว (hooks/useGridNavigation.ts)
 //   ส่ง handle (gridHandle) ให้หน้าเรียก focus แถวที่ต้องการได้ หลังปิด drawer / dialog ปฏิเสธ (ดู useReturnFocus)
 //   หัวคอลัมน์: Shift + ←/→ ปรับความกว้าง (ที่จับลากใช้ได้แค่เมาส์ ค้างมาจากวัน 2)
+//
+// สัปดาห์ 3 วัน 1 (Profiler): แถวเป็น memo (ProposalRow) · เลือก 1 แถว / URL เปลี่ยนระหว่างรอผลค้นหา / ลากปรับความกว้าง
+//   เดิม render ทุกเซลล์ของทุกแถว (50 แถว × 13 คอลัมน์ ~5,900 component) ตอนนี้ render เฉพาะแถวที่ค่าของแถวนั้นเปลี่ยน
 
 import {
   Box,
@@ -32,6 +35,7 @@ import {
   type Theme,
 } from '@mui/material'
 import {
+  FlexRender,
   functionalUpdate,
   useTable,
   type Column,
@@ -44,6 +48,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import {
+  memo,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -67,12 +72,14 @@ import {
   proposalColumns,
   proposalTableFeatures,
   type ProposalTableMeta,
+  type RowActions,
 } from './proposalColumns'
 import { useTablePrefs } from '../../stores/tablePrefs'
 import { PAGE_SIZES, parseSort, toSort, type ProposalSearch, type ProposalSort } from './search'
 
 type Features = typeof proposalTableFeatures
 type ProposalColumn = Column<Features, OrderProposal, unknown>
+type ProposalRowModel = Row<Features, OrderProposal>
 
 export interface ProposalTableProps {
   rows: OrderProposal[]
@@ -244,6 +251,12 @@ export function ProposalTable({
     if (containerRef.current && head) containerRef.current.style.scrollPaddingTop = `${head.offsetHeight}px`
   })
   const pinnedWidth = pinnedColumns.reduce((sum, c) => sum + c.getSize(), 0)
+  // สิ่งที่เซลล์ของทุกแถวขึ้นกับ นอกจากข้อมูลของแถว: คอลัมน์ไหนแสดง ลำดับ และระยะ left ของคอลัมน์ที่ปักหมุด
+  // (ความกว้างไม่อยู่ในนี้: อยู่ที่ <col> ไม่ได้อยู่ที่เซลล์ → ลากปรับความกว้างแล้วแถวไม่ต้อง render)
+  const cellLayout = table
+    .getVisibleLeafColumns()
+    .map((c) => (c.getIsPinned() ? `${c.id}@${c.getStart('start')}` : c.id))
+    .join(',')
 
   useImperativeHandle(gridHandle, () => ({ focus: grid.focus }), [grid])
 
@@ -383,29 +396,17 @@ export function ProposalTable({
           </TableHead>
           <TableBody>
             {table.getRowModel().rows.map((row, i) => (
-              <TableRow
+              <ProposalRow
                 key={row.id}
-                hover
+                row={row}
+                rowIndex={pagination.pageIndex * pagination.pageSize + i + 2}
                 selected={row.getIsSelected()}
-                data-row-key={row.id}
-                aria-rowindex={pagination.pageIndex * pagination.pageSize + i + 2}
-                aria-selected={canSelect && row.getCanSelect() ? row.getIsSelected() : undefined}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell
-                    key={cell.id}
-                    // ตาม HTML-AAM <td> ใน table role="grid" เป็น gridcell เอง (Chrome ทำ) แต่ aria-query ที่ Testing Library ใช้
-                    // ยังแปลงเป็น cell · ใส่ตรงๆ ไม่ต้องพึ่งว่าเครื่องมือแต่ละตัวอ่าน HTML-AAM ครบไหม
-                    role="gridcell"
-                    data-col={cell.column.id}
-                    align={cell.column.columnDef.meta?.align}
-                    padding={cell.column.id === 'select' ? 'checkbox' : 'normal'}
-                    sx={cellSx(cell.column, { header: false, lastPinnedId })}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-              </TableRow>
+                selectable={canSelect && row.getCanSelect()}
+                pending={meta.pendingIds.has(row.id)}
+                actions={meta.actions}
+                cellLayout={cellLayout}
+                lastPinnedId={lastPinnedId}
+              />
             ))}
           </TableBody>
         </Table>
@@ -434,6 +435,57 @@ export function ProposalTable({
     </>
   )
 }
+
+interface ProposalRowProps {
+  row: ProposalRowModel
+  /** aria-rowindex: ลำดับของแถวนี้ในข้อมูลทั้งหมด (หัวตาราง = 1) */
+  rowIndex: number
+  selected: boolean
+  /** แสดง aria-selected หรือไม่ (ผู้ใช้เลือกแถวได้ และแถวนี้อนุมัติได้) */
+  selectable: boolean
+  // 3 ตัวด้านล่างไม่ได้ใช้ในฟังก์ชันนี้ตรงๆ: เซลล์อ่านผ่าน table (table.options.meta, row.getVisibleCells())
+  // แต่ memo เทียบแค่ props → อะไรที่แถวอ่านจากที่อื่นต้องส่งเป็น prop ด้วย ไม่อย่างนั้นค่าเปลี่ยนแล้วแถวไม่ render ตาม
+  // (ลองเอา pending ออก → test 7 ตัวใน decision.test กับ bulk.test ล้ม: วงกลม "กำลังบันทึก" ไม่ขึ้นตอนที่ข้อมูลของแถวยังไม่เปลี่ยน)
+  pending: boolean
+  actions: RowActions | null
+  cellLayout: string
+  lastPinnedId?: string
+}
+
+/**
+ * แถวของตาราง · memo: render เฉพาะเมื่อ prop เปลี่ยน (เทียบแบบ Object.is ทีละตัว)
+ * - row: TanStack Table สร้าง Row ชุดใหม่เมื่อ data เปลี่ยนเท่านั้น (state อื่นเช่นที่เลือกไม่ทำให้ Row ใหม่)
+ *   data มาจาก query → ระหว่างรอผลค้นหา (keepPreviousData) ยังเป็น reference เดิม แถวจึงไม่ render
+ * - ไม่ส่ง table เป็น prop: useTable ของ v9 คืน object ใหม่ทุก render (memo จะไม่มีวันข้าม)
+ *   เซลล์ได้ table ตัวจริง (ตัวเดิมตลอด) จาก cell.getContext() อยู่แล้ว · ใช้ FlexRender ที่ import ตรง ไม่ใช่ table.FlexRender
+ * - density (ขนาดเซลล์) มาจาก context ของ <Table> ของ MUI → context เปลี่ยน แถวที่เป็น memo ก็ render ตาม
+ */
+const ProposalRow = memo(function ProposalRow({ row, rowIndex, selected, selectable, lastPinnedId }: ProposalRowProps) {
+  return (
+    <TableRow
+      hover
+      selected={selected}
+      data-row-key={row.id}
+      aria-rowindex={rowIndex}
+      aria-selected={selectable ? selected : undefined}
+    >
+      {row.getVisibleCells().map((cell) => (
+        <TableCell
+          key={cell.id}
+          // ตาม HTML-AAM <td> ใน table role="grid" เป็น gridcell เอง (Chrome ทำ) แต่ aria-query ที่ Testing Library ใช้
+          // ยังแปลงเป็น cell · ใส่ตรงๆ ไม่ต้องพึ่งว่าเครื่องมือแต่ละตัวอ่าน HTML-AAM ครบไหม
+          role="gridcell"
+          data-col={cell.column.id}
+          align={cell.column.columnDef.meta?.align}
+          padding={cell.column.id === 'select' ? 'checkbox' : 'normal'}
+          sx={cellSx(cell.column, { header: false, lastPinnedId })}
+        >
+          <FlexRender cell={cell} />
+        </TableCell>
+      ))}
+    </TableRow>
+  )
+})
 
 const isPageSize = (n: number): n is ProposalSearch['pageSize'] => (PAGE_SIZES as readonly number[]).includes(n)
 
