@@ -15,6 +15,14 @@ describe('search params ของ /exceptions', () => {
     ).toEqual(DEFAULT_EXCEPTION_SEARCH)
   })
 
+  // สัปดาห์ 3 วัน 2: เปลี่ยนเป็น zod/mini แล้ว mutation "ลบ maxLength" รอด → ไม่เคยมี test ตรวจความยาวเลย (ตั้งแต่สัปดาห์ 2)
+  it('คำค้น: ตัดช่องว่างหัวท้าย · ยาวถึง 100 ตัวใช้ได้ · เกิน 100 ตกกลับเป็นค่าว่าง', () => {
+    const search = (v: string) => exceptionSearchSchema.parse({ search: v }).search
+    expect(search('  SKU-001  ')).toBe('SKU-001')
+    expect(search('x'.repeat(100))).toBe('x'.repeat(100))
+    expect(search('x'.repeat(101))).toBe('')
+  })
+
   it('ค่าเริ่มต้น: เรียงพบล่าสุดก่อน และใช้ virtualization', () => {
     expect(DEFAULT_EXCEPTION_SEARCH).toMatchObject({ sort: 'createdAt:desc', render: 'virtual' })
   })

@@ -67,23 +67,33 @@ hook.onCommitFiberRoot = (id, root) => {
   original?.(id, root)
 }
 
+interface RenderCounts {
+  count: (name: string) => number
+  commits: number
+  total: number
+}
+
 export interface RenderRecording {
   /** หยุดอัด · คืนจำนวนครั้งที่แต่ละ component render (รวมทุก commit) และจำนวน commit */
-  stop(): { count: (name: string) => number; commits: number; total: number }
+  stop(): RenderCounts
+  /** ดูค่าตอนนี้โดยไม่หยุดอัด · ใช้ใน waitFor (ถ้าเรียก stop ใน waitFor รอบแรกจะหยุดอัด รอบต่อไปไม่เห็นอะไรเพิ่ม) */
+  snapshot(): RenderCounts
 }
 
 /** เริ่มอัด · อัดได้ทีละรายการ (เริ่มใหม่ = ทิ้งของเดิม) */
 export function recordRenders(): RenderRecording {
   const rec = { counts: new Map<string, number>(), commits: 0 }
   current = rec
+  const snapshot = (): RenderCounts => ({
+    count: (name) => rec.counts.get(name) ?? 0,
+    commits: rec.commits,
+    total: [...rec.counts.values()].reduce((a, b) => a + b, 0),
+  })
   return {
     stop() {
       if (current === rec) current = null
-      return {
-        count: (name) => rec.counts.get(name) ?? 0,
-        commits: rec.commits,
-        total: [...rec.counts.values()].reduce((a, b) => a + b, 0),
-      }
+      return snapshot()
     },
+    snapshot,
   }
 }

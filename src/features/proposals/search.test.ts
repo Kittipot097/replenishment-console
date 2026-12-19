@@ -30,6 +30,15 @@ describe('proposalSearchSchema', () => {
   })
 })
 
+describe('proposalSearchSchema: ความยาวคำค้น', () => {
+  // สัปดาห์ 3 วัน 2: ตอนเปลี่ยนเป็น zod/mini พบว่าไม่มี test ตรวจ maxLength(100) เลย (mutation รอดที่หน้า exceptions)
+  it('ยาวถึง 100 ตัวใช้ได้ · เกิน 100 ตกกลับเป็นค่าว่าง', () => {
+    const search = (v: string) => proposalSearchSchema.parse({ search: v }).search
+    expect(search('x'.repeat(100))).toBe('x'.repeat(100))
+    expect(search('x'.repeat(101))).toBe('')
+  })
+})
+
 describe('toProposalFilters', () => {
   it('ค่าว่างไม่อยู่ในฟิลเตอร์ → key เดียวกับกรณีไม่ได้ระบุ · sort ส่งเสมอแม้เป็นค่าเริ่มต้น', () => {
     expect(toProposalFilters(DEFAULT_PROPOSAL_SEARCH)).toEqual({ page: 1, pageSize: 50, sort: 'createdAt:desc' })

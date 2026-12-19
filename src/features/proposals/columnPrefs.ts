@@ -9,7 +9,8 @@
 //   - localStorage ใช้ไม่ได้เลย (Safari private mode บางรุ่น, นโยบายองค์กร) → getItem/setItem throw
 //   อะไรผิด → ใช้ค่าเริ่มต้น ห้ามทำให้หน้าพัง (ตารางใช้ไม่ได้เพราะค่าตั้งความกว้างเสีย ไม่คุ้ม)
 
-import { z } from 'zod'
+// zod/mini: ไฟล์นี้อยู่ใน chunk ของหน้า proposals · ใช้ zod ตัวเต็มที่นี่ = ทั้งตัวติดมากับหน้าแรกอีก (สัปดาห์ 3 วัน 2)
+import * as z from 'zod/mini'
 
 export const COLUMN_PREFS_KEY = 'rc.proposals.columns'
 
@@ -24,7 +25,8 @@ export const DEFAULT_COLUMN_PREFS: ColumnPrefs = { visibility: {}, sizing: {} }
 const storedSchema = z.object({
   version: z.literal(1),
   visibility: z.record(z.string(), z.boolean()),
-  sizing: z.record(z.string(), z.number().finite().positive()),
+  // Zod 4: z.number() ไม่รับ Infinity / NaN อยู่แล้ว (เดิมเขียน .finite() ซึ่ง v4 ไม่ต้องใช้)
+  sizing: z.record(z.string(), z.number().check(z.positive())),
 })
 
 interface Rules {

@@ -28,3 +28,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # สัปดาห์ 3 วัน 2: JS ที่แต่ละหน้าโหลดต้องไม่เกินเกณฑ์ใน .size-limit.js (อ่านรายชื่อไฟล์จาก manifest ของ build ข้างบน)
+      # เกินเมื่อไร step นี้ exit 1 → PR เป็นสีแดง · ตั้งใจให้ใหญ่ขึ้น = แก้เกณฑ์ในไฟล์นั้นใน PR เดียวกัน
+      - run: pnpm size

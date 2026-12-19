@@ -1,8 +1,14 @@
 // search params ของหน้า /proposals คือ "สัญญา" ของ URL
 // URL เป็นข้อมูลที่ผู้ใช้พิมพ์ แก้ หรือส่งต่อกันได้ จึงต้องตรวจทุกครั้ง: ค่าที่ผิดต้องตกกลับเป็นค่าเริ่มต้น หน้าจอห้ามพัง
 // เช่น ?page=-5&pageSize=7&status=["NOPE"] → page 1, pageSize 50, status []
+//
+// สัปดาห์ 3 วัน 2: ใช้ zod/mini (API แบบฟังก์ชัน) แทน zod ตัวเต็ม · schema นี้อยู่ใน route config ซึ่งอยู่ใน chunk หลักที่ทุกหน้าโหลด
+//   zod ตัวเต็มติดเมธอดไว้กับทุก schema (.default() .toJSONSchema() ...) bundler จึงตัดส่วนที่ไม่ใช้ทิ้งไม่ได้
+//   mini เรียกเป็นฟังก์ชัน (z._default(s, v)) ส่วนที่ไม่ได้ import ก็ไม่ติดมา · ตัวเลขใน docs/notes/week3-day2.md
+//   ความหมายเหมือนเดิมทุกตัว: .default(v).catch(v) = z.catch(z._default(s, v), v)
 
-import { z } from 'zod'
+import * as z from 'zod/mini'
+import { withDefault } from '../../lib/withDefault'
 import type { ProposalFilters } from '../../api/queryKeys'
 import type { OrderProposal } from '../../domain/types'
 
@@ -42,17 +48,15 @@ export function toSort(id: string, desc: boolean): ProposalSort | null {
   return parsed.success ? parsed.data : null
 }
 
-// .default() → ไม่ส่งมาก็ได้ (ทำให้ <Link search={{}}> ได้โดยไม่ต้องใส่ครบทุกค่า)
-// .catch()   → ส่งมาผิดรูปก็ไม่ throw แต่ใช้ค่าเริ่มต้นแทน
 export const proposalSearchSchema = z.object({
-  page: z.number().int().min(1).default(1).catch(1),
+  page: withDefault(z.int().check(z.minimum(1)), 1),
   // Zod 4: z.literal รับหลายค่าได้ (เดิมต้องเขียน z.union ของ literal ทีละตัว)
-  pageSize: z.literal(PAGE_SIZES).default(50).catch(50),
-  search: z.string().trim().max(100).default('').catch(''),
-  status: z.array(z.enum(PROPOSAL_STATUSES)).default([]).catch([]),
-  locationId: z.string().default('').catch(''),
+  pageSize: withDefault(z.literal(PAGE_SIZES), 50),
+  search: withDefault(z.string().check(z.trim(), z.maxLength(100)), ''),
+  status: withDefault(z.array(z.enum(PROPOSAL_STATUSES)), []),
+  locationId: withDefault(z.string(), ''),
   // ?sort=nope:asc หรือ ?sort=productName:asc (เซิร์ฟเวอร์เรียงไม่ได้) → ใช้ค่าเริ่มต้น
-  sort: sortSchema.default(DEFAULT_SORT).catch(DEFAULT_SORT),
+  sort: withDefault(sortSchema, DEFAULT_SORT),
 })
 
 export type ProposalSearch = z.output<typeof proposalSearchSchema>

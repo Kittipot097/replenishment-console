@@ -8,6 +8,7 @@
 // สัปดาห์ 2 วัน 2: ตารางย้ายไป ProposalTable.tsx · เลือกหลายแถว + อนุมัติที่เลือก (useBulkApprove.ts)
 // สัปดาห์ 2 วัน 5: แถวที่เลือก + drawer อยู่ใน Zustand (proposalWorkspace.ts) · density อยู่ใน stores/tablePrefs.ts
 // สัปดาห์ 2 วัน 6: ปิด drawer / dialog ปฏิเสธ → คืน focus เอง (useReturnFocus) มีทางสำรองเป็นแถวในตาราง
+// สัปดาห์ 3 วัน 2 (Bundle): drawer เป็น React.lazy (LazyProposalDrawer.tsx)
 // สัปดาห์ 3 วัน 1 (Profiler): หน้านี้ไม่อ่าน URL และแถวที่เลือกเองแล้ว ให้ component ที่ใช้ค่านั้นอ่านเอง (ProposalFilters,
 //   ProposalResultsSection) · เดิมเปลี่ยนตัวกรองหรือเลือก 1 แถว = render ทั้งหน้า ~6,000 component (ตัวเลขใน notes วันนี้)
 
@@ -35,7 +36,7 @@ import { RejectDialog } from './RejectDialog'
 import { hasActiveFilters, toProposalFilters, type ProposalSearch } from './search'
 import { useBulkApprove } from './useBulkApprove'
 import { useProposalDecision } from './useProposalDecision'
-import { ProposalDrawer } from './ProposalDrawer'
+import { LazyProposalDrawer } from './LazyProposalDrawer'
 import { useProposalWorkspace, useScopedSelection } from './proposalWorkspace'
 
 // getRouteApi: ใช้ hook ของ route '/proposals' แบบ type-safe โดยไม่ต้อง import ไฟล์ route (ไม่เกิด import วน)
@@ -128,8 +129,9 @@ export function ProposalsPage() {
         gridHandle={gridRef}
       />
 
-      {/* นอก QueryBoundary: drawer ใช้ query ของตัวเอง ไม่ต้องหายเมื่อ list โหลดไม่ได้ */}
-      <ProposalDrawer actions={actions} pendingIds={pendingIds} />
+      {/* นอก QueryBoundary: drawer ใช้ query ของตัวเอง ไม่ต้องหายเมื่อ list โหลดไม่ได้
+          สัปดาห์ 3 วัน 2: โค้ดของ drawer โหลดเมื่อจะเปิดครั้งแรก (LazyProposalDrawer.tsx) */}
+      <LazyProposalDrawer actions={actions} pendingIds={pendingIds} />
 
       <RejectDialog
         proposalId={rejectingId}

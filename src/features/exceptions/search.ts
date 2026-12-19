@@ -2,7 +2,9 @@
 // ต่างจาก /proposals: ข้อมูลทั้งหมดอยู่ในเครื่องแล้ว ตัวกรองและการเรียงทำฝั่ง client ไม่ยิง API
 // แต่ยังเก็บไว้ใน URL เหมือนเดิม: กด back ได้ ส่งลิงก์ "exception HIGH ที่ยังเปิดอยู่" ให้คนอื่นได้
 
-import { z } from 'zod'
+// zod/mini เหตุผลเดียวกับ features/proposals/search.ts (สัปดาห์ 3 วัน 2)
+import * as z from 'zod/mini'
+import { withDefault } from '../../lib/withDefault'
 import type { ExceptionStatus, ExceptionType, ReplenishmentException, Severity } from '../../domain/types'
 
 export const EXCEPTION_TYPES = [
@@ -65,12 +67,12 @@ export function toExceptionSort(id: string, desc: boolean): ExceptionSort | null
 export const RENDER_MODES = ['virtual', 'all'] as const
 
 export const exceptionSearchSchema = z.object({
-  search: z.string().trim().max(100).default('').catch(''),
-  type: z.array(z.enum(EXCEPTION_TYPES)).default([]).catch([]),
-  severity: z.array(z.enum(SEVERITIES)).default([]).catch([]),
-  status: z.array(z.enum(EXCEPTION_STATUSES)).default([]).catch([]),
-  sort: sortSchema.default(DEFAULT_EXCEPTION_SORT).catch(DEFAULT_EXCEPTION_SORT),
-  render: z.enum(RENDER_MODES).default('virtual').catch('virtual'),
+  search: withDefault(z.string().check(z.trim(), z.maxLength(100)), ''),
+  type: withDefault(z.array(z.enum(EXCEPTION_TYPES)), []),
+  severity: withDefault(z.array(z.enum(SEVERITIES)), []),
+  status: withDefault(z.array(z.enum(EXCEPTION_STATUSES)), []),
+  sort: withDefault(sortSchema, DEFAULT_EXCEPTION_SORT),
+  render: withDefault(z.enum(RENDER_MODES), 'virtual'),
 })
 
 export type ExceptionSearch = z.output<typeof exceptionSearchSchema>

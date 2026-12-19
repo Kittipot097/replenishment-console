@@ -22,6 +22,7 @@ import {
 import { StatusChip } from '../../components/StatusChip'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
+import { preloadProposalDrawer } from './LazyProposalDrawer'
 import { useProposalWorkspace } from './proposalWorkspace'
 
 /** ปุ่มของแต่ละแถว · null = ผู้ใช้ไม่มีสิทธิ์ทำอะไรเลย (ซ่อนคอลัมน์) */
@@ -138,6 +139,9 @@ export const proposalColumns = helper.columns([
         aria-haspopup="dialog"
         aria-label={`ดูรายละเอียด ${info.getValue()}`}
         onClick={() => useProposalWorkspace.getState().openDrawer(info.getValue())}
+        // โค้ด drawer โหลดเมื่อจะใช้ (สัปดาห์ 3 วัน 2) · ชี้/แตะ/focus = กำลังจะคลิก → เริ่มโหลดเลย ครั้งที่สองขึ้นไปไม่ยิงซ้ำ
+        onPointerEnter={preloadProposalDrawer}
+        onFocus={preloadProposalDrawer}
       >
         {info.getValue()}
       </Link>

@@ -17,11 +17,13 @@ export default defineConfig(({ mode }) => {
       react(),
       profiling && devtoolsHookStub(),
     ],
+    // สัปดาห์ 3 วัน 2: dist/.vite/manifest.json บอกว่า chunk ไหน import อะไร · .size-limit.js ใช้หาว่าแต่ละหน้าโหลดไฟล์ไหนบ้าง
+    build: { manifest: true },
     ...(profiling && {
       // react-dom/profiling = react-dom/client ฉบับ production ที่เปิดตัวจับเวลาของ Profiler ไว้
       resolve: { alias: [{ find: /^react-dom\/client$/, replacement: 'react-dom/profiling' }] },
       // ไม่ย่อโค้ด: ชื่อ component ใน Profiler จะเป็น ProposalRow ไม่ใช่ a, b, c (ขนาดไฟล์ของ build นี้จึงไม่ใช่ขนาดจริง)
-      build: { outDir: 'dist-profiling', minify: false },
+      build: { manifest: true, outDir: 'dist-profiling', minify: false },
       // ไม่มี backend จริง → เปิด MSW ใน build นี้ด้วย (main.tsx อ่านค่านี้)
       define: { 'import.meta.env.VITE_ENABLE_MOCKS': JSON.stringify('true') },
     }),
