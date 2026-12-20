@@ -30,6 +30,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // สัปดาห์ 3 วัน 3: รัน test ในเขตเวลาที่อยู่หลัง UTC · ไทย (+7) และ CI (UTC) ไม่เห็นบั๊กที่แปลงวันที่ด้วยเขตเวลาของเครื่อง
+      // เช่น new Date('2026-12-01') ในแอลเอคือ 30 พ.ย. 16:00 · ถ้าโค้ดลืมระบุ timeZone, test จะล้มที่นี่ก่อนผู้ใช้เจอ
+      env: { TZ: 'America/Los_Angeles' },
       // สร้างข้อมูล 50,000 แถวครั้งแรกใช้เวลาพอสมควร
       testTimeout: 20_000,
     },

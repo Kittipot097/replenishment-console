@@ -2,7 +2,7 @@
 //
 // ทำไม: เปิด /proposals แล้วผู้ใช้ส่วนใหญ่ดูตารางก่อน drawer เปิดเมื่อคลิก ID เท่านั้น
 //   แต่เดิมโค้ด drawer (ProposalDrawer + Drawer/Slide ของ MUI) อยู่ใน chunk ของหน้า → ดาวน์โหลดและ parse ก่อนเห็นตารางทุกครั้ง
-// ราคาที่จ่าย: ครั้งแรกที่เปิดต้องรอโหลดไฟล์ · แก้ด้วยการโหลดล่วงหน้าเมื่อ "ส่อว่าจะเปิด" (preloadProposalDrawer)
+// ราคาที่จ่าย: ครั้งแรกที่เปิดต้องรอโหลดไฟล์ · แก้ด้วยการโหลดล่วงหน้าเมื่อ "ส่อว่าจะเปิด" (preloadProposalDrawer ใน loadProposalDrawer.ts)
 //   ชี้หรือแตะลิงก์ ID (pointerenter เกิดก่อน click เสมอ ทั้งเมาส์และนิ้ว) · focus ลิงก์ด้วยคีย์บอร์ด (ก่อนกด Enter)
 //   เหมือน defaultPreload: 'intent' ที่ router ทำกับลิงก์ไปหน้าอื่น (router.tsx) แต่ router ไม่รู้จัก lazy ข้างใน route
 //
@@ -15,24 +15,8 @@
 
 import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
 import { useProposalWorkspace } from './proposalWorkspace'
+import { isDrawerLoaded, preloadProposalDrawer, subscribeDrawerLoaded } from './loadProposalDrawer'
 import type { ProposalDrawer as DrawerComponent } from './ProposalDrawer'
-
-let loading: Promise<typeof import('./ProposalDrawer')> | undefined
-let loaded = false
-const listeners = new Set<() => void>()
-
-/** เรียกซ้ำได้: import() ครั้งแรกเท่านั้นที่ยิง request · ครั้งต่อไปได้ promise เดิม */
-export const preloadProposalDrawer = () =>
-  (loading ??= import('./ProposalDrawer').then((m) => {
-    loaded = true
-    listeners.forEach((l) => l())
-    return m
-  }))
-
-const subscribe = (l: () => void) => {
-  listeners.add(l)
-  return () => void listeners.delete(l)
-}
 
 const Drawer = lazy(() => preloadProposalDrawer().then((m) => ({ default: m.ProposalDrawer })))
 
@@ -42,7 +26,7 @@ const Drawer = lazy(() => preloadProposalDrawer().then((m) => ({ default: m.Prop
  */
 export function LazyProposalDrawer(props: Parameters<typeof DrawerComponent>[0]) {
   const drawerId = useProposalWorkspace((s) => s.drawerId)
-  const ready = useSyncExternalStore(subscribe, () => loaded)
+  const ready = useSyncExternalStore(subscribeDrawerLoaded, isDrawerLoaded)
   // ปรับ state ระหว่าง render (แบบ shownId ใน ProposalDrawer) ไม่ใช้ effect: effect ทำให้มี 1 render ที่เปิดแล้วแต่ยังไม่ mount
   const [opened, setOpened] = useState(drawerId !== null)
   if (drawerId !== null && !opened) setOpened(true)

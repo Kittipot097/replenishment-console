@@ -61,3 +61,14 @@ export const parameterKeys = {
   details: () => [...parameterKeys.all, 'detail'] as const,
   detail: (sku: string, locationId: string) => [...parameterKeys.details(), sku, locationId] as const,
 }
+
+/**
+ * dashboard (สัปดาห์ 3 วัน 3)
+ * forecast ขอ "รายวัน" เสมอ แล้วรวมเป็นรายสัปดาห์ในเครื่อง (features/dashboard/chartData.ts)
+ * → granularity ไม่อยู่ใน key: สลับรายวัน/รายสัปดาห์แล้วไม่ยิง request ใหม่
+ */
+export const dashboardKeys = {
+  all: ['dashboard'] as const,
+  summary: () => [...dashboardKeys.all, 'summary'] as const,
+  forecast: (sku: string, locationId: string) => [...dashboardKeys.all, 'forecast', { sku, locationId }] as const,
+}

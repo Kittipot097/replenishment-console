@@ -22,7 +22,7 @@ import {
 import { StatusChip } from '../../components/StatusChip'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
-import { preloadProposalDrawer } from './LazyProposalDrawer'
+import { preloadProposalDrawer } from './loadProposalDrawer'
 import { useProposalWorkspace } from './proposalWorkspace'
 
 /** ปุ่มของแต่ละแถว · null = ผู้ใช้ไม่มีสิทธิ์ทำอะไรเลย (ซ่อนคอลัมน์) */

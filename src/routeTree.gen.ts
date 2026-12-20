@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExceptionsRouteImport } from './routes/exceptions'
 import { Route as PlaygroundRouteImport } from './routes/playground'
 import { Route as ProposalsRouteImport } from './routes/proposals'
@@ -20,6 +21,11 @@ import { Route as ParametersSkuLocationIdRouteImport } from './routes/parameters
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExceptionsRoute = ExceptionsRouteImport.update({
@@ -55,6 +61,7 @@ const ParametersSkuLocationIdRoute = ParametersSkuLocationIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/exceptions': typeof ExceptionsRoute
   '/playground': typeof PlaygroundRoute
   '/proposals': typeof ProposalsRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dashboard'
     | '/exceptions'
     | '/playground'
     | '/proposals'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/dashboard'
     | '/exceptions'
     | '/playground'
     | '/proposals'
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/dashboard'
     | '/exceptions'
     | '/playground'
     | '/proposals'
@@ -113,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRoute
   ExceptionsRoute: typeof ExceptionsRoute
   PlaygroundRoute: typeof PlaygroundRoute
   ProposalsRoute: typeof ProposalsRoute
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exceptions': {
@@ -177,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRoute,
   ExceptionsRoute: ExceptionsRoute,
   PlaygroundRoute: PlaygroundRoute,
   ProposalsRoute: ProposalsRoute,

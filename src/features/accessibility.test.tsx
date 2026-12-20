@@ -9,6 +9,10 @@ import type { Role } from '../domain/types'
 import { getDb } from '../mocks/db'
 import { axeViolations } from '../test/axe'
 import { loginAs, logout, renderRoute } from '../test/utils'
+// โหลด module ของหน้า Dashboard (Recharts + d3 หลายร้อยไฟล์) ตอนเก็บ test ไม่ใช่ตอน render
+// ไม่อย่างนั้นครั้งแรกที่ router โหลด route นี้ Vite ต้องแปลงไฟล์ทั้งหมดก่อน เกิน 3 วินาทีที่ renderRoute รอเมนู
+// (ล้มเฉพาะตอนรัน test ทั้งชุดพร้อมกัน · สัปดาห์ 3 วัน 3)
+import '../features/dashboard/DashboardPage'
 
 afterEach(() => logout())
 
@@ -79,6 +83,17 @@ describe('axe: ไม่มี violation', () => {
     await user.clear(min)
     await user.tab()
     await screen.findByText(/^(กรอก|ต้อง)/)
+    expect(await axeViolations()).toEqual([])
+  })
+
+  // สัปดาห์ 3 วัน 3 · กราฟ responsive ใน jsdom ไม่วาด SVG (กล่องกว้าง 0) จึงตรวจได้แค่ส่วนอื่นของหน้า + ตาราง · SVG ตรวจในเบราว์เซอร์
+  it('Dashboard (เปิดตารางทั้งสองอัน)', async () => {
+    const user = userEvent.setup()
+    loginAs('viewer')
+    await renderRoute('/dashboard')
+    await screen.findByRole('table', { name: /^คาดการณ์เทียบยอดขายจริง/ })
+    expect(await axeViolations()).toEqual([])
+    for (const summary of screen.getAllByText('ดูเป็นตาราง')) await user.click(summary)
     expect(await axeViolations()).toEqual([])
   })
 })

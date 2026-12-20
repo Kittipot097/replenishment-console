@@ -98,3 +98,5 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 | ------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | GET    | `/api/dashboard/summary`                                                   | จำนวน proposal แยกตามสถานะ, exception แยกตาม type/severity                     |
 | GET    | `/api/dashboard/forecast?sku=&locationId=&from=&to=&granularity=day\|week` | `[{ date, forecast, actual \| null, onHand }]` · ให้มีบางวันที่ `actual` เป็น `null` |
+
+> `granularity=week` รวม forecast ทุกวัน แต่รวม actual เฉพาะวันที่มีข้อมูล (สัปดาห์ที่ขาดข้อมูลและสัปดาห์หัวท้ายช่วงจึงดูขายตก) · หน้า Dashboard ขอรายวันแล้วเฉลี่ยต่อวันเอง (docs/notes/week3-day3.md ข้อ 2.3)

@@ -39,6 +39,8 @@ function route(file) {
 
 export default [
   { name: 'entry (ทุกหน้าโหลด)', path: staticClosure([entryKey]), gzip: true, limit: '173 kB' },
+  // dashboard (สัปดาห์ 3 วัน 3): Recharts + d3 + Redux Toolkit (ที่ Recharts 3 ใช้ภายใน) ~130 kB gzip อยู่ใน chunk ของหน้านี้เท่านั้น
+  { name: '/dashboard', path: route('dashboard.tsx'), gzip: true, limit: '339 kB' },
   { name: '/proposals (หน้าแรก)', path: route('proposals.tsx'), gzip: true, limit: '265 kB' },
   { name: '/exceptions', path: route('exceptions.tsx'), gzip: true, limit: '244 kB' },
   { name: '/parameters/$sku/$locationId', path: route('parameters.$sku.$locationId.tsx'), gzip: true, limit: '246 kB' },

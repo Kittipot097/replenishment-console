@@ -33,6 +33,9 @@ function RootLayout() {
           </Typography>
           <nav aria-label="เมนูหลัก">
             {/* activeProps: router ใส่ aria-current="page" ให้ลิงก์ของหน้าปัจจุบันเอง */}
+            <NavButton to="/dashboard" activeProps={{ variant: 'outlined' }}>
+              Dashboard
+            </NavButton>
             <NavButton to="/proposals" activeProps={{ variant: 'outlined' }}>
               Proposals
             </NavButton>
