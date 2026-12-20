@@ -89,7 +89,7 @@ describe('ตารางสิทธิ์ของ API', () => {
 
 describe('เกณฑ์ผ่านสัปดาห์ 3: viewer ยิง API อนุมัติตรงๆ', () => {
   it('ผ่าน apiFetch ของแอปเอง (token ของ viewer ที่ได้จากการ login ปกติ) → ApiError 403 และข้อมูลไม่เปลี่ยน', async () => {
-    setSession({ user: USERS.viewer, accessToken: issueTokens('viewer').accessToken })
+    setSession({ user: USERS.viewer, accessToken: issueTokens('viewer').accessToken, refreshToken: null })
     try {
       const list = await apiFetch<Paginated<OrderProposal>>('/api/proposals?status=PENDING_APPROVAL&pageSize=1')
       const target = list.items[0]!

@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { server } from '../mocks/node'
-import { ApiError, apiFetch, NetworkError, parseRetryAfter, setAccessToken } from './client'
+import { ApiError, apiFetch, NetworkError, parseRetryAfter, setTokens } from './client'
 
-afterEach(() => setAccessToken(null))
+afterEach(() => setTokens(null))
 
 describe('apiFetch', () => {
   it('ไม่มี token → ApiError ที่มี status, code และ requestId', async () => {

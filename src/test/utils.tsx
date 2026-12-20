@@ -58,7 +58,20 @@ export const currentSearch = (router: ReturnType<typeof createAppRouter>) =>
 
 /** login แบบลัด: ออก token ด้วยฟังก์ชันเดียวกับที่ mock API ใช้ ไม่ต้องยิง /api/auth/login */
 export function loginAs(role: Role) {
-  setSession({ user: USERS[role], accessToken: issueTokens(role).accessToken })
+  const { accessToken, refreshToken } = issueTokens(role)
+  setSession({ user: USERS[role], accessToken, refreshToken })
+}
+
+/**
+ * login ด้วย access token ที่หมดอายุไปแล้ว แต่ refresh token ยังดี (สัปดาห์ 3 วัน 5)
+ * = สภาพของคนที่เปิดแอปค้างไว้นานกว่าอายุ token · request แรกจะได้ 401 แล้ว client ต้อง refresh เอง
+ */
+export function loginWithExpiredToken(role: Role) {
+  setSession({
+    user: USERS[role],
+    accessToken: `mock.${role}.${Date.now() - 1}`,
+    refreshToken: issueTokens(role).refreshToken,
+  })
 }
 
 export function logout() {

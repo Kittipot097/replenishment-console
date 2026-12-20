@@ -3,6 +3,7 @@
 //   localStorage.setItem('mock.latency', 'slow')
 //   localStorage.setItem('mock.errorRate', '0.5')
 //   localStorage.setItem('mock.tokenTtlSec', '20')
+//   localStorage.setItem('mock.refreshTtlSec', '60')
 //   localStorage.setItem('mock.searchRace', 'true')
 //   localStorage.setItem('mock.forceError', '503')   ← ลบออกด้วย removeItem เพื่อปิด
 
@@ -16,6 +17,11 @@ export interface MockConfig {
   latency: LatencyMode
   errorRate: number
   tokenTtlSec: number
+  /**
+   * อายุของ refresh token (สัปดาห์ 3 วัน 5) · ทุกครั้งที่ refresh ได้ refresh token ใบใหม่ที่นับใหม่ (rotation)
+   * จึงหมดเฉพาะเมื่อไม่ได้ใช้แอปนานเกินค่านี้ = "ไม่ได้ใช้นานจนต้อง login ใหม่" (idle timeout)
+   */
+  refreshTtlSec: number
   /**
    * จำลอง race condition ของการค้นหา (สัปดาห์ 1 วัน 3): คำค้นยิ่งสั้นยิ่งตอบช้า
    * พิมพ์ "S" → "SK" → "SKU" request ของคำที่พิมพ์ก่อนจะกลับมาทีหลัง ทับผลของคำล่าสุดได้ถ้าโค้ดไม่ป้องกัน
@@ -32,6 +38,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   latency: 'random',
   errorRate: 0,
   tokenTtlSec: 15 * 60,
+  refreshTtlSec: 24 * 60 * 60,
   searchRace: false,
   forceError: null,
 }
@@ -54,10 +61,12 @@ export function getMockConfig(): MockConfig {
   const latency = read('mock.latency')
   const errorRate = Number(read('mock.errorRate'))
   const ttl = Number(read('mock.tokenTtlSec'))
+  const refreshTtl = Number(read('mock.refreshTtlSec'))
   return {
     latency: latency === '0' || latency === 'random' || latency === 'slow' ? latency : DEFAULT_CONFIG.latency,
     errorRate: Number.isFinite(errorRate) && errorRate >= 0 && errorRate <= 1 ? errorRate : DEFAULT_CONFIG.errorRate,
     tokenTtlSec: Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_CONFIG.tokenTtlSec,
+    refreshTtlSec: Number.isFinite(refreshTtl) && refreshTtl > 0 ? refreshTtl : DEFAULT_CONFIG.refreshTtlSec,
     searchRace: read('mock.searchRace') === 'true',
     forceError: FORCED_ERRORS.find((e) => e === read('mock.forceError')) ?? null,
     ...override,

@@ -50,7 +50,9 @@ export default [
   { name: 'entry (ทุกหน้าโหลด)', path: staticClosure([entryKey]), gzip: true, limit: '173 kB' },
   // dashboard (สัปดาห์ 3 วัน 3): Recharts + d3 + Redux Toolkit (ที่ Recharts 3 ใช้ภายใน) ~130 kB gzip อยู่ใน chunk ของหน้านี้เท่านั้น
   { name: '/dashboard', path: route('_authenticated/dashboard.tsx'), gzip: true, limit: '339 kB' },
-  { name: '/proposals (หน้าแรก)', path: route('_authenticated/proposals.tsx'), gzip: true, limit: '265 kB' },
+  // 265 → 267 (สัปดาห์ 3 วัน 5): ต่ออายุ token ใน apiFetch +0.55 kB ใน entry · ทุก request ใช้ จึงแยก chunk ไม่ได้
+  //   ใช้ที่ว่างที่เหลือหมดตั้งแต่วัน 3–4 (วัน 4 แยก deniedReason.ts ออกไปแล้วเพื่อไม่ต้องขยับ) · ตั้งใหม่ = ที่วัดได้ + ~2 kB
+  { name: '/proposals (หน้าแรก)', path: route('_authenticated/proposals.tsx'), gzip: true, limit: '267 kB' },
   { name: '/exceptions', path: route('_authenticated/exceptions.tsx'), gzip: true, limit: '244 kB' },
   {
     name: '/parameters/$sku/$locationId',

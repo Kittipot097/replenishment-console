@@ -18,7 +18,7 @@ export function describeError(error: unknown): ErrorDescription {
   if (isApiError(error)) {
     switch (error.status) {
       case 401:
-        // สัปดาห์ 3 วัน 4–5 จะ refresh token หรือพาไปหน้า login แทน
+        // สัปดาห์ 3 วัน 5: apiFetch ต่ออายุ token เองแล้ว · 401 ที่มาถึงตรงนี้ = refresh ไม่ผ่าน (session จบ กำลังพาไปหน้า login)
         return { title: 'เซสชันหมดอายุ', detail: 'กรุณาเข้าสู่ระบบใหม่', retryable: false }
       case 403:
         return { title: 'ไม่มีสิทธิ์เข้าถึง', detail: error.message, retryable: false }

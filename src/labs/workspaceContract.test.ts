@@ -42,7 +42,7 @@ interface Harness {
 
 function zustandHarness(): Harness {
   const ws = useProposalWorkspace
-  const login = (role: Role) => setSession({ user: USERS[role], accessToken: issueTokens(role).accessToken })
+  const login = (role: Role) => setSession({ user: USERS[role], ...issueTokens(role) })
   return {
     read: () => {
       const { scope, selection, drawerId } = ws.getState()
