@@ -19,7 +19,7 @@
    - ประเด็นที่ควรมี: ไม่ควร retry 4xx · 429 ให้เคารพ `Retry-After` · exponential backoff · idempotency ของ POST
    - โค้ดใน repo: [retryPolicy.ts](../src/api/retryPolicy.ts) · [client.ts](../src/api/client.ts) (`NetworkError`, `retryAfterMs`) · [QueryBoundary.tsx](../src/components/QueryBoundary.tsx) · [notes วัน 4](notes/week1-day4.md)
 6. **ทำไมเก็บฟิลเตอร์ไว้ใน URL**
-   - โค้ดใน repo: [search.ts](../src/features/proposals/search.ts) (Zod schema) · [routes/proposals.tsx](../src/routes/proposals.tsx) · [notes วัน 2](notes/week1-day2.md)
+   - โค้ดใน repo: [search.ts](../src/features/proposals/search.ts) (Zod schema) · [routes/proposals.tsx](../src/routes/_authenticated/proposals.tsx) · [notes วัน 2](notes/week1-day2.md)
 
 ## สัปดาห์ 2: ตาราง ฟอร์ม และ state
 

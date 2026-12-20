@@ -44,7 +44,8 @@ export async function renderRoute(
     </QueryClientProvider>,
   )
   // รอให้ router โหลด route แรกเสร็จ (route component ถูกแยก chunk จึงโหลดแบบ async)
-  await screen.findByRole('navigation', { name: 'เมนูหลัก' })
+  // รอ <main> ไม่ใช่เมนู: ตั้งแต่สัปดาห์ 3 วัน 4 เมนูแสดงเฉพาะตอน login แล้ว · ทั้งสองอยู่ใน root layout เหมือนกัน
+  await screen.findByRole('main')
   return { ...result, queryClient, router }
 }
 

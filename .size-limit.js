@@ -30,18 +30,32 @@ function staticClosure(keys) {
   return [...seen].map((k) => `dist/${manifest[k].file}`)
 }
 
-/** ไฟล์ของหน้า = entry (main.tsx) + component ของ route นั้น (router แยก chunk ให้ด้วย ?tsr-split=component) */
-function route(file) {
+/** chunk ที่ router แยกออกมาจากไฟล์ route นี้ (?tsr-split=component) */
+function splitKeys(file) {
   const keys = Object.keys(manifest).filter((k) => k.startsWith(`src/routes/${file}?tsr-split`))
   if (keys.length === 0) throw new Error(`ไม่พบ chunk ของ src/routes/${file} ใน manifest`)
-  return staticClosure([entryKey, ...keys])
+  return keys
+}
+
+/**
+ * ไฟล์ของหน้า = entry (main.tsx) + component ของ layout ทุกชั้นที่ครอบ + component ของ route นั้น
+ * สัปดาห์ 3 วัน 4: หน้าที่ต้อง login อยู่ใต้ _authenticated → ต้องโหลด component ของ layout นั้นก่อนด้วย
+ */
+function route(file) {
+  const layouts = file.split('/').slice(0, -1)
+  return staticClosure([entryKey, ...layouts.flatMap((dir) => splitKeys(`${dir}.tsx`)), ...splitKeys(file)])
 }
 
 export default [
   { name: 'entry (ทุกหน้าโหลด)', path: staticClosure([entryKey]), gzip: true, limit: '173 kB' },
   // dashboard (สัปดาห์ 3 วัน 3): Recharts + d3 + Redux Toolkit (ที่ Recharts 3 ใช้ภายใน) ~130 kB gzip อยู่ใน chunk ของหน้านี้เท่านั้น
-  { name: '/dashboard', path: route('dashboard.tsx'), gzip: true, limit: '339 kB' },
-  { name: '/proposals (หน้าแรก)', path: route('proposals.tsx'), gzip: true, limit: '265 kB' },
-  { name: '/exceptions', path: route('exceptions.tsx'), gzip: true, limit: '244 kB' },
-  { name: '/parameters/$sku/$locationId', path: route('parameters.$sku.$locationId.tsx'), gzip: true, limit: '246 kB' },
+  { name: '/dashboard', path: route('_authenticated/dashboard.tsx'), gzip: true, limit: '339 kB' },
+  { name: '/proposals (หน้าแรก)', path: route('_authenticated/proposals.tsx'), gzip: true, limit: '265 kB' },
+  { name: '/exceptions', path: route('_authenticated/exceptions.tsx'), gzip: true, limit: '244 kB' },
+  {
+    name: '/parameters/$sku/$locationId',
+    path: route('_authenticated/parameters.$sku.$locationId.tsx'),
+    gzip: true,
+    limit: '246 kB',
+  },
 ]

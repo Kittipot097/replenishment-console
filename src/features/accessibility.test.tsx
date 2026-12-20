@@ -10,7 +10,7 @@ import { getDb } from '../mocks/db'
 import { axeViolations } from '../test/axe'
 import { loginAs, logout, renderRoute } from '../test/utils'
 // โหลด module ของหน้า Dashboard (Recharts + d3 หลายร้อยไฟล์) ตอนเก็บ test ไม่ใช่ตอน render
-// ไม่อย่างนั้นครั้งแรกที่ router โหลด route นี้ Vite ต้องแปลงไฟล์ทั้งหมดก่อน เกิน 3 วินาทีที่ renderRoute รอเมนู
+// ไม่อย่างนั้นครั้งแรกที่ router โหลด route นี้ Vite ต้องแปลงไฟล์ทั้งหมดก่อน เกิน 3 วินาทีที่ renderRoute รอ
 // (ล้มเฉพาะตอนรัน test ทั้งชุดพร้อมกัน · สัปดาห์ 3 วัน 3)
 import '../features/dashboard/DashboardPage'
 
@@ -34,6 +34,25 @@ describe('axe: ไม่มี violation', () => {
     await user.click(within(grid).getAllByRole('button', { name: /^ดูรายละเอียด/ })[0]!)
     const dialog = await screen.findByRole('dialog', { name: /^SKU-/ })
     await within(dialog).findByRole('table', { name: /ขายจริงเทียบคาดการณ์/ })
+    expect(await axeViolations()).toEqual([])
+  })
+
+  // สัปดาห์ 3 วัน 4: ปุ่มที่กดไม่ได้ (aria-disabled) + aria-describedby ต้องชี้ไปที่ element ที่มีอยู่จริง
+  it('Proposals + drawer ของ viewer (ปุ่มอนุมัติ/ปฏิเสธกดไม่ได้พร้อมเหตุผล)', async () => {
+    const user = userEvent.setup()
+    const grid = await openProposals('viewer')
+    const pendingRow = within(grid)
+      .getAllByRole('row')
+      .find((r) => within(r).queryByText('รออนุมัติ'))!
+    await user.click(within(pendingRow).getByRole('button', { name: /^ดูรายละเอียด/ }))
+    const dialog = await screen.findByRole('dialog', { name: /^SKU-/ })
+    expect(await within(dialog).findByRole('button', { name: 'อนุมัติ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(await axeViolations()).toEqual([])
+  })
+
+  it('หน้า login (ยังไม่ login เปิดหน้าที่ต้อง login → ถูกพามาที่นี่)', async () => {
+    await renderRoute('/proposals')
+    await screen.findByRole('heading', { name: 'เข้าสู่ระบบ (mock)' })
     expect(await axeViolations()).toEqual([])
   })
 

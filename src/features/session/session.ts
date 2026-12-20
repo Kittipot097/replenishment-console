@@ -1,6 +1,6 @@
 // session ของผู้ใช้ (client state) อยู่นอก React ให้ component subscribe
 // ทำไมไม่ใช้ useState ใน App: หลาย route ต้องอ่านค่านี้ร่วมกัน และ test ต้อง login ลัดได้โดยไม่ต้อง render ก่อน
-// สัปดาห์ 3 วัน 4–5 จะเพิ่ม refresh token และ route guard ด้วย beforeLoad
+// สัปดาห์ 3 วัน 4: route guard (routes/_authenticated.tsx) + useDeniedReason (ไฟล์แยก) · วัน 5 จะเพิ่ม refresh token
 //
 // สัปดาห์ 2 วัน 5: ย้ายจาก store ที่เขียนเอง (Set ของ listener + useSyncExternalStore) มาเป็น Zustand
 //   - API ภายนอกเหมือนเดิมทุกตัว (setSession / getSessionUser / useSessionUser / useCan) → ไม่มีไฟล์อื่นต้องแก้
@@ -9,7 +9,8 @@
 
 import { create } from 'zustand'
 import { setAccessToken } from '../../api/client'
-import { ROLE_PERMISSIONS, type Permission, type User } from '../../domain/types'
+import { can } from '../../domain/permissions'
+import type { Permission, User } from '../../domain/types'
 
 interface SessionState {
   user: User | null
@@ -36,5 +37,5 @@ export function useSessionUser() {
  * selector คืน boolean → component render ใหม่เฉพาะเมื่อ "มีสิทธิ์หรือไม่" เปลี่ยน ไม่ใช่ทุกครั้งที่ user เปลี่ยน
  */
 export function useCan(permission: Permission) {
-  return sessionStore((s) => s.user !== null && ROLE_PERMISSIONS[s.user.role].includes(permission))
+  return sessionStore((s) => can(s.user?.role ?? null, permission))
 }

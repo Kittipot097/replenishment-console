@@ -33,7 +33,7 @@ import { ForecastChart } from './ForecastChart'
 import { ForecastTable } from './ForecastTable'
 import { SKU_PATTERN, type DashboardSearch, type Granularity } from './search'
 
-const routeApi = getRouteApi('/dashboard')
+const routeApi = getRouteApi('/_authenticated/dashboard')
 const NUMBER = new Intl.NumberFormat('th-TH')
 
 export function DashboardPage() {

@@ -3,9 +3,10 @@
 
 import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
-import { createLink, createRootRouteWithContext, Outlet } from '@tanstack/react-router'
+import { createLink, createRootRouteWithContext, Outlet, useRouter } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
-import { setSession, useSessionUser } from '../features/session/session'
+import { useEffect } from 'react'
+import { sessionStore, setSession, useSessionUser } from '../features/session/session'
 import type { RouterContext } from '../router'
 
 // ปุ่มของ MUI ที่ทำงานเป็น <Link> ของ router (type-safe ทั้ง to และ search)
@@ -18,6 +19,20 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootLayout() {
   const user = useSessionUser()
   const queryClient = useQueryClient()
+  const router = useRouter()
+
+  // route guard ตัดสินใน beforeLoad ซึ่งทำงานเฉพาะตอนเปลี่ยนหน้า · session เปลี่ยนโดยไม่มีการเปลี่ยนหน้า (login / ออกจากระบบ /
+  // วัน 5: refresh ไม่ผ่าน) → สั่ง invalidate ให้ beforeLoad ของหน้าปัจจุบันทำงานอีกรอบ
+  //   ออกจากระบบอยู่หน้า /proposals → _authenticated พาไป /login?redirect=/proposals
+  //   login อยู่หน้า /login        → login.tsx พากลับไปหน้าใน redirect
+  // เทียบแค่ id + role: วัน 5 ต่ออายุ token จะได้ user object ใหม่แต่คนเดิม ไม่ต้องให้ router ทำงานซ้ำ
+  useEffect(
+    () =>
+      sessionStore.subscribe((next, prev) => {
+        if (next.user?.id !== prev.user?.id || next.user?.role !== prev.user?.role) void router.invalidate()
+      }),
+    [router],
+  )
 
   function logout() {
     queryClient.removeQueries()
@@ -31,27 +46,30 @@ function RootLayout() {
           <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600, mr: 2 }}>
             Replenishment Console
           </Typography>
-          <nav aria-label="เมนูหลัก">
-            {/* activeProps: router ใส่ aria-current="page" ให้ลิงก์ของหน้าปัจจุบันเอง */}
-            <NavButton to="/dashboard" activeProps={{ variant: 'outlined' }}>
-              Dashboard
-            </NavButton>
-            <NavButton to="/proposals" activeProps={{ variant: 'outlined' }}>
-              Proposals
-            </NavButton>
-            <NavButton to="/exceptions" activeProps={{ variant: 'outlined' }}>
-              Exceptions
-            </NavButton>
-            <NavButton to="/parameters" activeProps={{ variant: 'outlined' }}>
-              Parameters
-            </NavButton>
-            <NavButton to="/race-lab" activeProps={{ variant: 'outlined' }}>
-              Race Lab
-            </NavButton>
-            <NavButton to="/playground" activeProps={{ variant: 'outlined' }}>
-              API Playground
-            </NavButton>
-          </nav>
+          {/* ยังไม่ login = ทุกลิงก์พาไปหน้า login อยู่ดี จึงไม่แสดง */}
+          {user && (
+            <nav aria-label="เมนูหลัก">
+              {/* activeProps: router ใส่ aria-current="page" ให้ลิงก์ของหน้าปัจจุบันเอง */}
+              <NavButton to="/dashboard" activeProps={{ variant: 'outlined' }}>
+                Dashboard
+              </NavButton>
+              <NavButton to="/proposals" activeProps={{ variant: 'outlined' }}>
+                Proposals
+              </NavButton>
+              <NavButton to="/exceptions" activeProps={{ variant: 'outlined' }}>
+                Exceptions
+              </NavButton>
+              <NavButton to="/parameters" activeProps={{ variant: 'outlined' }}>
+                Parameters
+              </NavButton>
+              <NavButton to="/race-lab" activeProps={{ variant: 'outlined' }}>
+                Race Lab
+              </NavButton>
+              <NavButton to="/playground" activeProps={{ variant: 'outlined' }}>
+                API Playground
+              </NavButton>
+            </nav>
+          )}
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
             {user && (
               <>

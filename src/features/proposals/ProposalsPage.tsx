@@ -40,7 +40,8 @@ import { LazyProposalDrawer } from './LazyProposalDrawer'
 import { useProposalWorkspace, useScopedSelection } from './proposalWorkspace'
 
 // getRouteApi: ใช้ hook ของ route '/proposals' แบบ type-safe โดยไม่ต้อง import ไฟล์ route (ไม่เกิด import วน)
-const routeApi = getRouteApi('/proposals')
+// route id มี layout นำหน้า (/_authenticated/...) ต่างจาก path ใน <Link to> ที่ยังเป็น /proposals (สัปดาห์ 3 วัน 4)
+const routeApi = getRouteApi('/_authenticated/proposals')
 
 export function ProposalsPage() {
   const navigate = routeApi.useNavigate()

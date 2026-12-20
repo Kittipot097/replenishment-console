@@ -88,7 +88,9 @@ export function PlaygroundPage() {
   }
 
   return (
-    <main>
+    // div ไม่ใช่ <main>: root layout มี <main> ครอบอยู่แล้ว (สัปดาห์ 2 วัน 6) · main ซ้อนกัน = screen reader เจอสอง landmark
+    // พบตอนสัปดาห์ 3 วัน 4 เมื่อ renderRoute เปลี่ยนมารอ role "main" แล้วหน้านี้เจอสองตัว
+    <div className="playground">
       <header>
         <h1>Replenishment Console · API Playground</h1>
         <p className="muted">สัปดาห์ 0: ทดลองเรียก mock API (MSW) ดูผลในแท็บ Network ของ DevTools ควบคู่ไปด้วย</p>
@@ -180,6 +182,6 @@ export function PlaygroundPage() {
           </details>
         ))}
       </section>
-    </main>
+    </div>
   )
 }

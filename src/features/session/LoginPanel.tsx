@@ -7,7 +7,10 @@ import type { Role } from '../../domain/types'
 
 const ROLES: Role[] = ['viewer', 'planner', 'approver']
 
-/** ชั่วคราวสำหรับสัปดาห์ 1 · สัปดาห์ 3 วัน 4 จะเปลี่ยนเป็นหน้า login + route guard จริง */
+/**
+ * เนื้อหาของหน้า /login (routes/login.tsx) · สัปดาห์ 1–3 วัน 3 แต่ละ route render ตัวนี้แทนหน้าเองเมื่อยังไม่ login
+ * login สำเร็จแล้วไม่ต้อง navigate: route guard พาไปหน้าที่ตั้งใจเปิดเอง (ดู login.tsx)
+ */
 export function LoginPanel() {
   const queryClient = useQueryClient()
   const mutation = useMutation({
@@ -16,6 +19,8 @@ export function LoginPanel() {
       // cache เป็นของผู้ใช้คนก่อน ห้ามแสดงให้คนใหม่เห็น จึงล้างทิ้งทั้งหมด
       // ล้างก่อน setSession เพราะ setSession ทำให้หน้าเปลี่ยนทันที และต้องไม่มีจังหวะไหนที่หน้าใหม่อ่าน cache เก่า
       queryClient.removeQueries()
+      // แอปจริง: บทบาทและสิทธิ์มาจากเซิร์ฟเวอร์ (response ของ login หรือ /api/me) ไม่ถอดจาก token เอง
+      // token เป็นของที่ส่งกลับไปให้เซิร์ฟเวอร์ตรวจ ฝั่งเราไม่ควรต้องรู้ว่าข้างในหน้าตาอย่างไร
       setSession({ user, accessToken })
     },
   })

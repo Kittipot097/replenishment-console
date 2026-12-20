@@ -9,7 +9,7 @@ import { QueryBoundary } from '../../components/QueryBoundary'
 import { useCan } from '../session/session'
 import { ParameterForm } from './ParameterForm'
 
-const routeApi = getRouteApi('/parameters/$sku/$locationId')
+const routeApi = getRouteApi('/_authenticated/parameters/$sku/$locationId')
 const RouterLink = createLink(MuiLink)
 
 export function ParameterEditPage() {

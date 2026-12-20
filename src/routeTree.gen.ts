@@ -10,27 +10,28 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as ExceptionsRouteImport } from './routes/exceptions'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PlaygroundRouteImport } from './routes/playground'
-import { Route as ProposalsRouteImport } from './routes/proposals'
-import { Route as RaceLabRouteImport } from './routes/race-lab'
-import { Route as ParametersIndexRouteImport } from './routes/parameters.index'
-import { Route as ParametersSkuLocationIdRouteImport } from './routes/parameters.$sku.$locationId'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedExceptionsRouteImport } from './routes/_authenticated/exceptions'
+import { Route as AuthenticatedProposalsRouteImport } from './routes/_authenticated/proposals'
+import { Route as AuthenticatedRaceLabRouteImport } from './routes/_authenticated/race-lab'
+import { Route as AuthenticatedParametersIndexRouteImport } from './routes/_authenticated/parameters.index'
+import { Route as AuthenticatedParametersSkuLocationIdRouteImport } from './routes/_authenticated/parameters.$sku.$locationId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ExceptionsRoute = ExceptionsRouteImport.update({
-  id: '/exceptions',
-  path: '/exceptions',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlaygroundRoute = PlaygroundRouteImport.update({
@@ -38,65 +39,82 @@ const PlaygroundRoute = PlaygroundRouteImport.update({
   path: '/playground',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProposalsRoute = ProposalsRouteImport.update({
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedExceptionsRoute = AuthenticatedExceptionsRouteImport.update({
+  id: '/exceptions',
+  path: '/exceptions',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedProposalsRoute = AuthenticatedProposalsRouteImport.update({
   id: '/proposals',
   path: '/proposals',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
-const RaceLabRoute = RaceLabRouteImport.update({
+const AuthenticatedRaceLabRoute = AuthenticatedRaceLabRouteImport.update({
   id: '/race-lab',
   path: '/race-lab',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
-const ParametersIndexRoute = ParametersIndexRouteImport.update({
-  id: '/parameters/',
-  path: '/parameters/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ParametersSkuLocationIdRoute = ParametersSkuLocationIdRouteImport.update({
-  id: '/parameters/$sku/$locationId',
-  path: '/parameters/$sku/$locationId',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const AuthenticatedParametersIndexRoute =
+  AuthenticatedParametersIndexRouteImport.update({
+    id: '/parameters/',
+    path: '/parameters/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedParametersSkuLocationIdRoute =
+  AuthenticatedParametersSkuLocationIdRouteImport.update({
+    id: '/parameters/$sku/$locationId',
+    path: '/parameters/$sku/$locationId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/exceptions': typeof ExceptionsRoute
+  '/login': typeof LoginRoute
   '/playground': typeof PlaygroundRoute
-  '/proposals': typeof ProposalsRoute
-  '/race-lab': typeof RaceLabRoute
-  '/parameters/': typeof ParametersIndexRoute
-  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/exceptions': typeof AuthenticatedExceptionsRoute
+  '/proposals': typeof AuthenticatedProposalsRoute
+  '/race-lab': typeof AuthenticatedRaceLabRoute
+  '/parameters/': typeof AuthenticatedParametersIndexRoute
+  '/parameters/$sku/$locationId': typeof AuthenticatedParametersSkuLocationIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/exceptions': typeof ExceptionsRoute
+  '/login': typeof LoginRoute
   '/playground': typeof PlaygroundRoute
-  '/proposals': typeof ProposalsRoute
-  '/race-lab': typeof RaceLabRoute
-  '/parameters': typeof ParametersIndexRoute
-  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/exceptions': typeof AuthenticatedExceptionsRoute
+  '/proposals': typeof AuthenticatedProposalsRoute
+  '/race-lab': typeof AuthenticatedRaceLabRoute
+  '/parameters': typeof AuthenticatedParametersIndexRoute
+  '/parameters/$sku/$locationId': typeof AuthenticatedParametersSkuLocationIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
-  '/exceptions': typeof ExceptionsRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/login': typeof LoginRoute
   '/playground': typeof PlaygroundRoute
-  '/proposals': typeof ProposalsRoute
-  '/race-lab': typeof RaceLabRoute
-  '/parameters/': typeof ParametersIndexRoute
-  '/parameters/$sku/$locationId': typeof ParametersSkuLocationIdRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/exceptions': typeof AuthenticatedExceptionsRoute
+  '/_authenticated/proposals': typeof AuthenticatedProposalsRoute
+  '/_authenticated/race-lab': typeof AuthenticatedRaceLabRoute
+  '/_authenticated/parameters/': typeof AuthenticatedParametersIndexRoute
+  '/_authenticated/parameters/$sku/$locationId': typeof AuthenticatedParametersSkuLocationIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
+    | '/playground'
     | '/dashboard'
     | '/exceptions'
-    | '/playground'
     | '/proposals'
     | '/race-lab'
     | '/parameters/'
@@ -104,9 +122,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
+    | '/playground'
     | '/dashboard'
     | '/exceptions'
-    | '/playground'
     | '/proposals'
     | '/race-lab'
     | '/parameters'
@@ -114,24 +133,22 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/dashboard'
-    | '/exceptions'
+    | '/_authenticated'
+    | '/login'
     | '/playground'
-    | '/proposals'
-    | '/race-lab'
-    | '/parameters/'
-    | '/parameters/$sku/$locationId'
+    | '/_authenticated/dashboard'
+    | '/_authenticated/exceptions'
+    | '/_authenticated/proposals'
+    | '/_authenticated/race-lab'
+    | '/_authenticated/parameters/'
+    | '/_authenticated/parameters/$sku/$locationId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DashboardRoute: typeof DashboardRoute
-  ExceptionsRoute: typeof ExceptionsRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  LoginRoute: typeof LoginRoute
   PlaygroundRoute: typeof PlaygroundRoute
-  ProposalsRoute: typeof ProposalsRoute
-  RaceLabRoute: typeof RaceLabRoute
-  ParametersIndexRoute: typeof ParametersIndexRoute
-  ParametersSkuLocationIdRoute: typeof ParametersSkuLocationIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -143,18 +160,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/exceptions': {
-      id: '/exceptions'
-      path: '/exceptions'
-      fullPath: '/exceptions'
-      preLoaderRoute: typeof ExceptionsRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/playground': {
@@ -164,46 +181,79 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/proposals': {
-      id: '/proposals'
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/exceptions': {
+      id: '/_authenticated/exceptions'
+      path: '/exceptions'
+      fullPath: '/exceptions'
+      preLoaderRoute: typeof AuthenticatedExceptionsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/proposals': {
+      id: '/_authenticated/proposals'
       path: '/proposals'
       fullPath: '/proposals'
-      preLoaderRoute: typeof ProposalsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedProposalsRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/race-lab': {
-      id: '/race-lab'
+    '/_authenticated/race-lab': {
+      id: '/_authenticated/race-lab'
       path: '/race-lab'
       fullPath: '/race-lab'
-      preLoaderRoute: typeof RaceLabRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedRaceLabRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/parameters/': {
-      id: '/parameters/'
+    '/_authenticated/parameters/': {
+      id: '/_authenticated/parameters/'
       path: '/parameters'
       fullPath: '/parameters/'
-      preLoaderRoute: typeof ParametersIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedParametersIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/parameters/$sku/$locationId': {
-      id: '/parameters/$sku/$locationId'
+    '/_authenticated/parameters/$sku/$locationId': {
+      id: '/_authenticated/parameters/$sku/$locationId'
       path: '/parameters/$sku/$locationId'
       fullPath: '/parameters/$sku/$locationId'
-      preLoaderRoute: typeof ParametersSkuLocationIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedParametersSkuLocationIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
   }
 }
 
+interface AuthenticatedRouteChildren {
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedExceptionsRoute: typeof AuthenticatedExceptionsRoute
+  AuthenticatedProposalsRoute: typeof AuthenticatedProposalsRoute
+  AuthenticatedRaceLabRoute: typeof AuthenticatedRaceLabRoute
+  AuthenticatedParametersIndexRoute: typeof AuthenticatedParametersIndexRoute
+  AuthenticatedParametersSkuLocationIdRoute: typeof AuthenticatedParametersSkuLocationIdRoute
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedExceptionsRoute: AuthenticatedExceptionsRoute,
+  AuthenticatedProposalsRoute: AuthenticatedProposalsRoute,
+  AuthenticatedRaceLabRoute: AuthenticatedRaceLabRoute,
+  AuthenticatedParametersIndexRoute: AuthenticatedParametersIndexRoute,
+  AuthenticatedParametersSkuLocationIdRoute:
+    AuthenticatedParametersSkuLocationIdRoute,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DashboardRoute: DashboardRoute,
-  ExceptionsRoute: ExceptionsRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  LoginRoute: LoginRoute,
   PlaygroundRoute: PlaygroundRoute,
-  ProposalsRoute: ProposalsRoute,
-  RaceLabRoute: RaceLabRoute,
-  ParametersIndexRoute: ParametersIndexRoute,
-  ParametersSkuLocationIdRoute: ParametersSkuLocationIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

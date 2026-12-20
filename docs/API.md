@@ -41,6 +41,10 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 
 ทุก response มี header `x-request-id` ตรงกับ `error.requestId` (ใช้แสดงใน UI ตอน error และใช้ไล่ปัญหา)
 
+**ลำดับการตรวจ** (ทุก endpoint ที่ต้อง login): token (401) → สิทธิ์ของบทบาท (403) → แล้วจึงค้นข้อมูลและตรวจกฎของ endpoint นั้น (404 / 409 / 400)
+ตรวจสิทธิ์ก่อนค้นข้อมูล: บทบาทที่ไม่มีสิทธิ์ได้ 403 เสมอแม้ id ไม่มีอยู่จริง จึงใช้ 404/409 เดาไม่ได้ว่า id ไหนมีอยู่และอยู่สถานะอะไร
+ตารางว่า endpoint ไหนต้องใช้สิทธิ์อะไร อยู่ใน [rbac.test.ts](../src/mocks/rbac.test.ts) (ยิงทุก endpoint × ทุกบทบาท · เพิ่ม endpoint ใหม่โดยไม่ใส่ในตาราง test ล้ม)
+
 **สวิตช์สำหรับฝึก** (อ่านจาก `localStorage` ตอน handler ทำงาน)
 
 - `mock.latency` = `"0" | "random" | "slow"`

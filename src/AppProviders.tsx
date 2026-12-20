@@ -16,6 +16,15 @@ const theme = createTheme({
   typography: {
     fontFamily: ['system-ui', '-apple-system', '"Segoe UI"', '"Noto Sans Thai"', 'sans-serif'].join(','),
   },
+  components: {
+    MuiChip: {
+      // สัปดาห์ 3 วัน 4 (axe ในเบราว์เซอร์): ชิป outlined ใช้สีหลักเป็นสีตัวอักษร · warning #ed6c02 บนขาว = 3.11 (ต้อง 4.5)
+      // contrastThreshold ข้างบนช่วยแค่ชิปทึบ (เลือกสีตัวอักษรบนพื้นสี) · ชิป "รออนุมัติ" ในตารางตกเกณฑ์มาตั้งแต่สัปดาห์ 1
+      // #b45309: ขาว 5.02 / แถบเทา #f5f5f5 4.61 · ขอบยังเป็นสีส้มเดิม (เส้นขอบต้องการแค่ 3:1 → 3.11 ผ่าน)
+      // success #2e7d32 (5.13) กับ error #d32f2f (4.98) ผ่านอยู่แล้ว
+      variants: [{ props: { variant: 'outlined', color: 'warning' }, style: { color: '#b45309' } }],
+    },
+  },
 })
 
 /**

@@ -4,7 +4,10 @@
 //   เปิดตัวไหนอยู่ (drawerId)     → client state ใน proposalWorkspace (Zustand)
 //   ตัว proposal + สินค้า + ประวัติ → server state: useQuery(proposalDetailQuery(id)) ไม่ copy ลง store
 //   สถานะหลังกดอนุมัติใน drawer    → useProposalDecision แก้ cache ของ detail ด้วย (updateProposalInCache)
-//   ปุ่มที่แสดง                    → สิทธิ์ (session) + state machine เหมือนปุ่มในแถว
+//   ปุ่มที่แสดง                    → state machine (สถานะนี้อนุมัติ/ปฏิเสธได้ไหม) · สิทธิ์ตัดสินแค่ว่ากดได้หรือไม่
+//
+// สิทธิ์ (สัปดาห์ 3 วัน 4): ในตาราง ผู้ที่ไม่มีสิทธิ์ไม่เห็นคอลัมน์ปุ่มเลย (ปุ่มเทา 50 แถวเป็นแค่สิ่งรบกวน)
+//   แต่ใน drawer = ที่ที่คนมาดูรายการเดียวแล้วถามว่า "จะอนุมัติตรงไหน" → แสดงปุ่มที่กดไม่ได้พร้อมบอกว่าใครกดได้
 //
 // focus (วัน 6):
 //   เปิด  → หัวเรื่อง (h2 tabIndex=-1) · ค่าเริ่มต้นของ MUI คือกรอบ drawer ทั้งกล่อง: screen reader อ่านชื่อ dialog ได้
@@ -32,12 +35,15 @@ import {
 } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { createLink } from '@tanstack/react-router'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { proposalDetailQuery, type ProposalDetail } from '../../api/proposals'
 import { describeError } from '../../components/describeError'
+import { GuardedButton } from '../../components/GuardedButton'
 import { StatusChip } from '../../components/StatusChip'
 import { canTransition } from '../../domain/replenishment'
 import { useFocusRescue } from '../../hooks/useFocusRescue'
+import { useCan } from '../session/session'
+import { useDeniedReason } from '../session/useDeniedReason'
 import type { RowActions } from './proposalColumns'
 import { useProposalWorkspace } from './proposalWorkspace'
 
@@ -162,8 +168,16 @@ function Details({
 }) {
   // พอขายกี่วัน: (คงเหลือ + กำลังมา) / คาดการณ์ต่อวัน · คาดการณ์ 0 = หารไม่ได้ ไม่ใช่ "พอตลอดไป"
   const coverDays = p.forecastDaily > 0 ? (p.onHand + p.onOrder) / p.forecastDaily : null
-  const showApprove = actions?.canApprove && canTransition(p.status, 'approve')
-  const showReject = actions?.canReject && canTransition(p.status, 'reject')
+  const showApprove = canTransition(p.status, 'approve')
+  const showReject = canTransition(p.status, 'reject')
+  const canApprove = useCan('proposal:approve')
+  const canReject = useCan('proposal:reject')
+  // เหตุผลเดียวของทุกปุ่มที่แสดง: "อนุมัติหรือปฏิเสธใบเสนอได้เฉพาะบทบาท approver · คุณเข้าระบบเป็น viewer"
+  const reason = useDeniedReason([
+    ...(showApprove ? (['proposal:approve'] as const) : []),
+    ...(showReject ? (['proposal:reject'] as const) : []),
+  ])
+  const reasonId = useId()
 
   return (
     <>
@@ -198,16 +212,36 @@ function Details({
       />
 
       {(showApprove || showReject) && (
-        <Stack direction="row" spacing={1}>
-          {showApprove && (
-            <Button variant="contained" color="success" disabled={pending} onClick={() => actions!.onApprove(p.id)}>
-              อนุมัติ
-            </Button>
-          )}
-          {showReject && (
-            <Button color="error" disabled={pending} onClick={() => actions!.onReject(p.id)}>
-              ปฏิเสธ
-            </Button>
+        <Stack spacing={1}>
+          <Stack direction="row" spacing={1}>
+            {showApprove && (
+              <GuardedButton
+                allowed={canApprove}
+                reasonId={reasonId}
+                busy={pending}
+                variant="contained"
+                color="success"
+                onClick={() => actions?.onApprove(p.id)}
+              >
+                อนุมัติ
+              </GuardedButton>
+            )}
+            {showReject && (
+              <GuardedButton
+                allowed={canReject}
+                reasonId={reasonId}
+                busy={pending}
+                color="error"
+                onClick={() => actions?.onReject(p.id)}
+              >
+                ปฏิเสธ
+              </GuardedButton>
+            )}
+          </Stack>
+          {reason && (
+            <Typography id={reasonId} variant="body2" color="text.secondary">
+              {reason}
+            </Typography>
           )}
         </Stack>
       )}

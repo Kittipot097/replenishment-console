@@ -15,7 +15,7 @@ import { ExceptionFilterBar } from './ExceptionFilterBar'
 import { ExceptionTable } from './ExceptionTable'
 import type { ExceptionSearch } from './search'
 
-const routeApi = getRouteApi('/exceptions')
+const routeApi = getRouteApi('/_authenticated/exceptions')
 
 const TIME = new Intl.DateTimeFormat('th-TH', { timeStyle: 'short', timeZone: 'Asia/Bangkok' })
 

@@ -15,7 +15,8 @@ body {
   margin: 0;
 }
 
-main {
+/* หน้า API Playground (สัปดาห์ 0) · เดิมเป็น selector `main` ซึ่งไปโดน <main> ของ root layout ทุกหน้าด้วย */
+.playground {
   max-width: 960px;
   margin: 0 auto;
   padding: 24px;
