@@ -3,7 +3,7 @@
 // ข้อมูลที่แก้ระหว่างใช้งาน (approve, แก้ parameter) จะหายเมื่อ reload หรือเรียก resetDb()
 
 import { faker } from '@faker-js/faker'
-import { calcSuggestedQty } from '../domain/replenishment'
+import { calcSuggestedQty, requiresReason } from '../domain/replenishment'
 import type {
   Category,
   ExceptionType,
@@ -136,6 +136,19 @@ function buildDb(): Db {
     ])
     const edited = faker.datatype.boolean({ probability: 0.15 })
     n += 1
+    // สัปดาห์ 4 วัน 3 (contract test เจอ): ข้อมูลตั้งต้นต้องผ่านกฎเดียวกับที่ PATCH บังคับ ไม่อย่างนั้นผู้ใช้แก้ช่องอื่นแล้วโดนปฏิเสธเพราะค่าที่ตัวเองไม่ได้กรอก
+    //   - finalQty ติดลบไม่ได้ (เดิม: แนะนำน้อย + สุ่มได้ −2 ลัง → ติดลบ 496 ใบ)
+    //   - ต่างจากที่ระบบแนะนำเกิน 30% ต้องมีเหตุผล (เดิม: ไม่มี 1,782 ใบ)
+    // เรียก faker ลำดับเดิม (finalQty ก่อน createdAt) → ใบอื่นได้ข้อมูลเหมือนเดิมทุกค่า
+    const finalQty = edited
+      ? Math.max(0, suggestedQty + product.caseSize * faker.number.int({ min: -2, max: 4 }))
+      : null
+    const reason =
+      status === 'REJECTED'
+        ? 'จำนวนสูงเกินความต้องการช่วงนี้'
+        : finalQty !== null && requiresReason(suggestedQty, finalQty)
+          ? 'ปรับตามยอดขายจริงช่วงนี้'
+          : null
     proposals.push({
       id: `PRP-${pad(n)}`,
       sku: product.sku,
@@ -146,9 +159,9 @@ function buildDb(): Db {
       onOrder,
       forecastDaily,
       suggestedQty,
-      finalQty: edited ? suggestedQty + product.caseSize * faker.number.int({ min: -2, max: 4 }) : null,
+      finalQty,
       status,
-      reason: status === 'REJECTED' ? 'จำนวนสูงเกินความต้องการช่วงนี้' : null,
+      reason,
       createdAt: daysAgo(14),
       version: 1,
     })

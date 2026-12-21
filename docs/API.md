@@ -45,6 +45,8 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 ตรวจสิทธิ์ก่อนค้นข้อมูล: บทบาทที่ไม่มีสิทธิ์ได้ 403 เสมอแม้ id ไม่มีอยู่จริง จึงใช้ 404/409 เดาไม่ได้ว่า id ไหนมีอยู่และอยู่สถานะอะไร
 ตารางว่า endpoint ไหนต้องใช้สิทธิ์อะไร อยู่ใน [rbac.test.ts](../src/mocks/rbac.test.ts) (ยิงทุก endpoint × ทุกบทบาท · เพิ่ม endpoint ใหม่โดยไม่ใส่ในตาราง test ล้ม)
 
+**รูปร่างของ response** ตรวจใน [contract.test.ts](../src/mocks/contract.test.ts) (สัปดาห์ 4 วัน 3): ไล่ใบเสนอทุกใบ ตรวจ type และช่วงค่าด้วย zod · ข้อมูลที่ API ส่งออกต้องผ่านกฎเดียวกับที่ API บังคับตอนรับ (เช่น `finalQty` ไม่ติดลบ · ต่างจาก `suggestedQty` เกิน 30% ต้องมี `reason`)
+
 **สวิตช์สำหรับฝึก** (อ่านจาก `localStorage` ตอน handler ทำงาน)
 
 - `mock.latency` = `"0" | "random" | "slow"`

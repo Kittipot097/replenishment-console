@@ -1,0 +1,13 @@
+diff --git a/src/api/queryKeys.ts b/src/api/queryKeys.ts
+index d03b821..2f267e7 100644
+--- a/src/api/queryKeys.ts
++++ b/src/api/queryKeys.ts
+@@ -57,7 +57,7 @@ export const exceptionKeys = {
+ export const parameterKeys = {
+   all: ['parameters'] as const,
+   lists: () => [...parameterKeys.all, 'list'] as const,
+-  list: (filters: { missing: boolean; pageSize: number }) => [...parameterKeys.lists(), filters] as const,
++  list: (filters: { missing: boolean; pageSize: number }) => [...parameterKeys.lists(), { pageSize: filters.pageSize }] as const,
+   details: () => [...parameterKeys.all, 'detail'] as const,
+   detail: (sku: string, locationId: string) => [...parameterKeys.details(), sku, locationId] as const,
+ }

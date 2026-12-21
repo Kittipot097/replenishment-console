@@ -1,0 +1,34 @@
+diff --git a/src/features/dashboard/DashboardPage.tsx b/src/features/dashboard/DashboardPage.tsx
+index a967c76..811f266 100644
+--- a/src/features/dashboard/DashboardPage.tsx
++++ b/src/features/dashboard/DashboardPage.tsx
+@@ -23,11 +23,11 @@ import {
+ } from '@mui/material'
+ import { keepPreviousData, useQuery } from '@tanstack/react-query'
+ import { getRouteApi } from '@tanstack/react-router'
+-import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
++import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+ import { dashboardSummaryQuery, forecastHistoryQuery } from '../../api/dashboard'
+ import { locationListQuery } from '../../api/locations'
+ import { QueryBoundary } from '../../components/QueryBoundary'
+-import { formatFullDate, toDailySeries, toExceptionBars, toWeeklySeries } from './chartData'
++import { formatFullDate, toDailySeries, toExceptionBars, toWeeklySeries, type SeriesPoint } from './chartData'
+ import { ExceptionsByTypeChart, ExceptionsTable } from './ExceptionsByTypeChart'
+ import { ForecastChart } from './ForecastChart'
+ import { ForecastTable } from './ForecastTable'
+@@ -233,10 +233,11 @@ function ForecastBody({ search }: { search: DashboardSearch }) {
+   })
+   const daily = history.data
+   // คำนวณรายสัปดาห์จากรายวันในเครื่อง · สลับรายวัน/รายสัปดาห์ไม่ยิง request ใหม่ (granularity ไม่อยู่ใน query key)
+-  const series = useMemo(
+-    () => daily && (search.granularity === 'week' ? toWeeklySeries(daily) : toDailySeries(daily)),
+-    [daily, search.granularity],
+-  )
++  const options = { granularity: search.granularity }
++  const [series, setSeries] = useState<SeriesPoint[] | undefined>(undefined)
++  useEffect(() => {
++    setSeries(daily && (options.granularity === 'week' ? toWeeklySeries(daily) : toDailySeries(daily)))
++  }, [daily, options])
+ 
+   if (!daily || !series) return <Skeleton variant="rounded" height={420} aria-label="กำลังโหลดกราฟ" />
+   if (daily.length === 0) return <Typography color="text.secondary">ไม่มีข้อมูลของคู่นี้</Typography>
