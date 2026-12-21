@@ -1,11 +1,12 @@
-import { Button, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { FilterBar } from '../../components/FilterBar'
 import { SearchBox } from '../../components/SearchBox'
 import type { ExceptionStatus, ExceptionType, Severity } from '../../domain/types'
 import {
   EXCEPTION_STATUS_LABEL,
   EXCEPTION_STATUSES,
   EXCEPTION_TYPES,
-  hasActiveExceptionFilters,
+  countActiveExceptionFilters,
   SEVERITIES,
   SEVERITY_LABEL,
   TYPE_LABEL,
@@ -20,7 +21,7 @@ interface Props {
 
 export function ExceptionFilterBar({ value, onChange, onReset }: Props) {
   return (
-    <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+    <FilterBar label="ตัวกรอง exception" activeCount={countActiveExceptionFilters(value)} onReset={onReset}>
       <SearchBox
         label="ค้นหา SKU หรือรายละเอียด"
         value={value.search}
@@ -83,10 +84,6 @@ export function ExceptionFilterBar({ value, onChange, onReset }: Props) {
           </MenuItem>
         ))}
       </TextField>
-
-      <Button onClick={onReset} disabled={!hasActiveExceptionFilters(value)}>
-        ล้างตัวกรอง
-      </Button>
-    </Stack>
+    </FilterBar>
   )
 }

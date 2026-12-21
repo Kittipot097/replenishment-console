@@ -62,7 +62,10 @@ function RequestId({ id }: { id: string }) {
         size="small"
         color="inherit"
         sx={{ minWidth: 0, py: 0, fontSize: 12 }}
-        aria-label={`คัดลอกรหัสอ้างอิง ${id}`}
+        // ชื่อต้องขึ้นต้นด้วยคำที่เห็นบนจอ (WCAG 2.5.3 Label in Name) · คนที่สั่งงานด้วยเสียงพูดคำที่เห็น
+        // เดิม "คัดลอกรหัสอ้างอิง …" ตายตัว · กดแล้วจอเปลี่ยนเป็น "คัดลอกแล้ว" แต่ชื่อไม่เปลี่ยน (axe ใน Storybook เจอ สัปดาห์ 4 วัน 4)
+        // เว้นวรรคหลังคำแรก: axe แยกคำด้วยช่องว่าง ภาษาไทยติดกันจะถูกนับเป็นคำเดียว
+        aria-label={`${copied ? 'คัดลอกแล้ว' : 'คัดลอก'} รหัสอ้างอิง ${id}`}
         onClick={() => {
           // clipboard ใช้ได้เฉพาะ https / localhost · ถ้าไม่ได้ ผู้ใช้ยังเลือกข้อความเองได้
           navigator.clipboard?.writeText(id).then(

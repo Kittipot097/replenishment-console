@@ -39,7 +39,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { proposalDetailQuery, type ProposalDetail } from '../../api/proposals'
 import { describeError } from '../../components/describeError'
 import { GuardedButton } from '../../components/GuardedButton'
-import { StatusChip } from '../../components/StatusChip'
+import { ProposalStatusChip } from './ProposalStatusChip'
 import { canTransition } from '../../domain/replenishment'
 import { useFocusRescue } from '../../hooks/useFocusRescue'
 import { useCan } from '../session/session'
@@ -194,7 +194,7 @@ function Details({
           '&:focus-visible': { outline: 2, outlineColor: 'primary.main' },
         }}
       >
-        <StatusChip status={p.status} />
+        <ProposalStatusChip status={p.status} />
         {pending && <CircularProgress size={14} aria-label={`กำลังบันทึก ${p.id}`} />}
       </Stack>
 

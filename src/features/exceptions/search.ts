@@ -78,5 +78,7 @@ export const exceptionSearchSchema = z.object({
 export type ExceptionSearch = z.output<typeof exceptionSearchSchema>
 export const DEFAULT_EXCEPTION_SEARCH: ExceptionSearch = exceptionSearchSchema.parse({})
 
-export const hasActiveExceptionFilters = (s: ExceptionSearch) =>
-  Boolean(s.search || s.type.length || s.severity.length || s.status.length)
+/** ตัวกรองที่มีผลอยู่กี่ตัว (นับตามมิติ) */
+export const countActiveExceptionFilters = (s: ExceptionSearch) =>
+  [s.search, s.type.length, s.severity.length, s.status.length].filter(Boolean).length
+export const hasActiveExceptionFilters = (s: ExceptionSearch) => countActiveExceptionFilters(s) > 0

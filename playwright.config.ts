@@ -34,13 +34,26 @@ export default defineConfig({
     // threshold = สีต่างกันแค่ไหนถึงนับว่า pixel ต่าง (pixelmatch, 0–1) · ค่าเริ่มต้น 0.2 หลวมจนฟ้า #257de0 กับเขียว #00b894
     // นับเป็นสีเดียวกัน → เปลี่ยนสีกราฟทั้งเส้นแล้ว test ไม่ล้ม (notes วัน 2 ข้อ 4.3) · 0.05 จับได้ และยังไม่สนใจสีที่ตาแยกไม่ออก
     // ขอบหยักของเส้น (anti-aliasing) pixelmatch แยกจัดการเองไม่นับอยู่แล้ว
-    toHaveScreenshot: { animations: 'disabled', caret: 'hide', threshold: 0.05, maxDiffPixelRatio: 0.002 },
+    // maxDiffPixels = ยอมให้ต่างได้กี่ pixel · เดิม maxDiffPixelRatio 0.002 (0.2% ≈ 3,500 pixel ของภาพทั้งหน้า)
+    // เปลี่ยนเมนูด้านบนทั้งแถบจากตัวพิมพ์ใหญ่เป็นเล็ก = 2,462 pixel → ผ่าน (สัปดาห์ 4 วัน 4) · วัดสัญญาณรบกวนจริงได้ 0 pixel (5 รอบ)
+    // 100 = เผื่อ Chrome ในเครื่องอัปเดตตัวเองแล้ววาดตัวอักษรต่างไปเล็กน้อย
+    toHaveScreenshot: { animations: 'disabled', caret: 'hide', threshold: 0.05, maxDiffPixels: 100 },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...(CI ? {} : { channel: 'chrome' }) } }],
-  webServer: {
-    command: 'pnpm e2e:serve',
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'pnpm e2e:serve',
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !CI,
+      timeout: 120_000,
+    },
+    // สัปดาห์ 4 วัน 4: Storybook ที่ build แล้ว · ตรวจทุก story ในเบราว์เซอร์จริง (สีตรวจได้ ต่างจาก jsdom)
+    {
+      // root = storybook-static: Vite 8 ไม่ยอมให้มี vite preview สองตัวจาก root เดียวกัน (ตัวแรกคือแอปที่ 4180)
+      command: 'pnpm storybook:build && vite preview storybook-static --outDir . --port 6007 --strictPort',
+      url: 'http://localhost:6007/index.json',
+      reuseExistingServer: !CI,
+      timeout: 180_000,
+    },
+  ],
 })

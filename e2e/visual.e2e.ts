@@ -7,6 +7,8 @@
 // ข้อมูลนิ่ง: mock สร้างจาก seed ตายตัว · forecast ใช้ช่วงวันที่ตายตัว (2026-09-03 → 2026-12-01) · เขตเวลากำหนดใน config
 // ภาพต้นแบบแยกตาม OS ({platform} ใน playwright.config.ts): font และการวาดตัวอักษรของ macOS กับ Linux ต่างกัน
 // อัปเดตภาพเมื่อตั้งใจเปลี่ยนหน้าตา: pnpm e2e:update แล้วดูภาพใหม่ใน diff ก่อน commit
+// pnpm e2e:update เขียนเฉพาะภาพที่ test "ล้ม" · เปลี่ยนเล็กน้อยไม่ถึงเกณฑ์ (maxDiffPixels) แล้วอยากเก็บภาพใหม่:
+//   pnpm exec playwright test e2e/visual.e2e.ts --update-snapshots=all (สัปดาห์ 4 วัน 4 เจอ)
 
 import { expect, openAs, test } from './fixtures'
 

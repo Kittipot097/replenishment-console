@@ -1,18 +1,11 @@
-import {
-  Button,
-  MenuItem,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  type SelectChangeEvent,
-} from '@mui/material'
+import { MenuItem, TextField, ToggleButton, ToggleButtonGroup, type SelectChangeEvent } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { locationListQuery } from '../../api/locations'
+import { FilterBar } from '../../components/FilterBar'
 import { SearchBox } from '../../components/SearchBox'
 import { STATUS_LABEL } from '../../components/statusLabel'
 import type { ProposalStatus } from '../../domain/types'
-import { hasActiveFilters, PROPOSAL_STATUSES, type ProposalSearch } from './search'
+import { countActiveFilters, PROPOSAL_STATUSES, type ProposalSearch } from './search'
 
 interface Props {
   value: ProposalSearch
@@ -24,7 +17,7 @@ export function ProposalFilterBar({ value, onChange, onReset }: Props) {
   const locations = useQuery(locationListQuery())
 
   return (
-    <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+    <FilterBar label="ตัวกรองใบเสนอ" activeCount={countActiveFilters(value)} onReset={onReset}>
       <SearchBox
         label="ค้นหา SKU หรือชื่อสินค้า"
         value={value.search}
@@ -69,12 +62,6 @@ export function ProposalFilterBar({ value, onChange, onReset }: Props) {
           </MenuItem>
         ))}
       </TextField>
-
-      {hasActiveFilters(value) && (
-        <Button size="small" onClick={onReset}>
-          ล้างตัวกรอง
-        </Button>
-      )}
-    </Stack>
+    </FilterBar>
   )
 }

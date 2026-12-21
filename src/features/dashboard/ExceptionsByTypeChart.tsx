@@ -5,8 +5,9 @@
 // - แกนเริ่ม 0 เสมอ: ความยาวแท่งคือค่า · แกนที่เริ่ม 500 ทำให้แท่ง 600 ดูยาวเป็น 2 เท่าของแท่ง 550
 // - ประเภทที่นับได้ 0 ยังมีแถว (toExceptionBars เติมให้) · ความรุนแรงแยกอยู่ในตาราง
 
-import { Box, Table, TableBody, TableCell, TableHead, TableRow, useTheme } from '@mui/material'
+import { Box, useTheme } from '@mui/material'
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
+import { DataTable, type DataColumn } from '../../components/DataTable'
 import { SEVERITY_LABEL } from '../exceptions/search'
 import { Y_DOMAIN, type ExceptionBar } from './chartData'
 import { SERIES_COLOR } from './chartColors'
@@ -75,32 +76,23 @@ function BarTooltip({ active, payload }: TooltipContentProps) {
 }
 
 export function ExceptionsTable({ bars }: { bars: ExceptionBar[] }) {
+  const columns: DataColumn<ExceptionBar>[] = [
+    { key: 'type', header: 'ประเภท', cell: (b) => b.label },
+    ...SEVERITY_ORDER.map((s): DataColumn<ExceptionBar> => ({
+      key: s,
+      header: SEVERITY_LABEL[s],
+      align: 'right',
+      cell: (b) => NUMBER.format(b.bySeverity[s]),
+    })),
+    { key: 'total', header: 'รวม', align: 'right', cell: (b) => NUMBER.format(b.total) },
+  ]
   return (
-    <Table size="small" aria-label="exception ที่ยังเปิดอยู่ แยกตามประเภทและความรุนแรง">
-      <TableHead>
-        <TableRow>
-          <TableCell>ประเภท</TableCell>
-          {SEVERITY_ORDER.map((s) => (
-            <TableCell key={s} align="right">
-              {SEVERITY_LABEL[s]}
-            </TableCell>
-          ))}
-          <TableCell align="right">รวม</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {bars.map((b) => (
-          <TableRow key={b.type}>
-            <TableCell>{b.label}</TableCell>
-            {SEVERITY_ORDER.map((s) => (
-              <TableCell key={s} align="right">
-                {NUMBER.format(b.bySeverity[s])}
-              </TableCell>
-            ))}
-            <TableCell align="right">{NUMBER.format(b.total)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      label="exception ที่ยังเปิดอยู่ แยกตามประเภทและความรุนแรง"
+      columns={columns}
+      rows={bars}
+      getRowKey={(b) => b.type}
+      emptyTitle="ไม่มี exception ที่ยังเปิดอยู่"
+    />
   )
 }

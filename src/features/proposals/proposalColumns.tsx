@@ -19,7 +19,7 @@ import {
   rowSortingFeature,
   tableFeatures,
 } from '@tanstack/react-table'
-import { StatusChip } from '../../components/StatusChip'
+import { ProposalStatusChip } from './ProposalStatusChip'
 import { canTransition } from '../../domain/replenishment'
 import type { OrderProposal } from '../../domain/types'
 import { preloadProposalDrawer } from './loadProposalDrawer'
@@ -192,7 +192,7 @@ export const proposalColumns = helper.columns([
     size: 170,
     cell: ({ row, table }) => (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <StatusChip status={row.original.status} />
+        <ProposalStatusChip status={row.original.status} />
         {/* optimistic: สถานะที่เห็นยังไม่ได้รับการยืนยันจากเซิร์ฟเวอร์ ต้องบอกผู้ใช้ */}
         {table.options.meta?.pendingIds.has(row.original.id) && (
           <CircularProgress size={14} aria-label={`กำลังบันทึก ${row.original.id}`} />

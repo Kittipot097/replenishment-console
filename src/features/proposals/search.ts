@@ -77,4 +77,7 @@ export function toProposalFilters(s: ProposalSearch): ProposalFilters {
   }
 }
 
-export const hasActiveFilters = (s: ProposalSearch) => Boolean(s.search || s.status.length || s.locationId)
+/** ตัวกรองที่มีผลอยู่กี่ตัว (นับตามมิติ) · การเรียงและหน้าไม่ใช่ตัวกรอง */
+export const countActiveFilters = (s: ProposalSearch) =>
+  [s.search, s.status.length, s.locationId].filter(Boolean).length
+export const hasActiveFilters = (s: ProposalSearch) => countActiveFilters(s) > 0

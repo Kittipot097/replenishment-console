@@ -1,15 +1,11 @@
-import { Chip, type ChipProps } from '@mui/material'
-import type { ProposalStatus } from '../domain/types'
-import { STATUS_LABEL } from './statusLabel'
+// ชิปสถานะกลาง (สัปดาห์ 4 วัน 4) · ไม่รู้จักใบเสนอหรือ exception · รับแค่ข้อความกับ tone
+// เดิมรับ ProposalStatus ตรงๆ ใช้กับอย่างอื่นไม่ได้ → ตัวที่ผูกกับใบเสนออยู่ที่ features/proposals/ProposalStatusChip.tsx
+//
+// ข้อความกำกับเสมอ ไม่สื่อด้วยสีอย่างเดียว (คนตาบอดสีแยกได้ · ตัวอย่างใน Storybook ครบทุก tone)
 
-const COLOR: Record<ProposalStatus, ChipProps['color']> = {
-  DRAFT: 'default',
-  PENDING_APPROVAL: 'warning',
-  APPROVED: 'success',
-  REJECTED: 'error',
-}
+import { Chip } from '@mui/material'
+import { TONE_COLOR, type Tone } from '../theme'
 
-export function StatusChip({ status }: { status: ProposalStatus }) {
-  // ใช้ข้อความกำกับเสมอ ไม่สื่อด้วยสีอย่างเดียว (คนตาบอดสีแยกได้)
-  return <Chip size="small" label={STATUS_LABEL[status]} color={COLOR[status]} variant="outlined" />
+export function StatusChip({ label, tone }: { label: string; tone: Tone }) {
+  return <Chip size="small" label={label} color={TONE_COLOR[tone]} variant="outlined" />
 }

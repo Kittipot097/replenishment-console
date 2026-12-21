@@ -59,7 +59,8 @@ export const test = base.extend<Options & { consoleGuard: ConsoleGuard }>({
       const allowed: RegExp[] = []
       page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
       page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(`console.error: ${m.text()}`)
+        // ใส่ URL ต้นทางด้วย: "Failed to load resource: 404" ไม่บอกว่าไฟล์ไหน (สัปดาห์ 4 วัน 4)
+        if (m.type() === 'error') errors.push(`console.error: ${m.text()} @ ${m.location().url}`)
       })
       await use({ allow: (pattern) => allowed.push(pattern) })
       // อนุญาตเป็นรายข้อความที่ test ประกาศเอง ไม่ปิดทั้งหมด: error อื่นที่ไม่ได้คาดไว้ยังทำให้ล้ม

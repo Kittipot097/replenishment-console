@@ -163,9 +163,12 @@ describe('ตาราง Proposals: ตัวกรองและการแ�
     const { router } = await renderRoute('/proposals?status=%5B%22DRAFT%22%5D&sort=%22onHand%3Aasc%22')
     await findTable()
 
-    await user.click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }))
+    // สัปดาห์ 4 วัน 4 (FilterBar กลาง): ปุ่มบอกว่ามีตัวกรองที่มีผลอยู่กี่ตัว · การเรียงไม่นับ
+    await user.click(screen.getByRole('button', { name: 'ล้างตัวกรอง (1)' }))
 
     await waitFor(() => expect(currentSearch(router)).toMatchObject({ status: [], sort: 'onHand:asc' }))
+    // ไม่มีอะไรให้ล้างแล้ว: ปุ่มยังอยู่ที่เดิม (layout ไม่กระโดด) แต่กดไม่ได้
+    expect(screen.getByRole('button', { name: 'ล้างตัวกรอง' })).toBeDisabled()
   })
 
   // กัน bug: ถ้าไม่มี manualPagination ตารางจะรีเซ็ตกลับหน้าแรกเองทุกครั้งที่ข้อมูลเปลี่ยน
