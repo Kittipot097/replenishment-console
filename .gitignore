@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 dist-profiling
+dist-e2e
+test-results
+playwright-report
 *.local
 
 # Editor directories and files

@@ -17,6 +17,9 @@
     "format:check": "prettier --check .",
     "size": "size-limit",
     "analyze": "vite-bundle-visualizer --sourcemap",
+    "e2e": "playwright test",
+    "e2e:update": "playwright test --update-snapshots=changed",
+    "e2e:serve": "VITE_ENABLE_MOCKS=true vite build --outDir dist-e2e && vite preview --outDir dist-e2e --port 4180 --strictPort",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm size"
   },
   "dependencies": {
@@ -36,7 +39,9 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "1.66.1",
     "@reduxjs/toolkit": "^2.16.0",
     "@size-limit/file": "^14.3.0",
     "@tanstack/react-query-devtools": "^5.108.7",
