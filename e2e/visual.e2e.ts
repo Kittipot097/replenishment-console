@@ -10,11 +10,19 @@
 // pnpm e2e:update เขียนเฉพาะภาพที่ test "ล้ม" · เปลี่ยนเล็กน้อยไม่ถึงเกณฑ์ (maxDiffPixels) แล้วอยากเก็บภาพใหม่:
 //   pnpm exec playwright test e2e/visual.e2e.ts --update-snapshots=all (สัปดาห์ 4 วัน 4 เจอ)
 
+import { existsSync } from 'node:fs'
 import { expect, openAs, test } from './fixtures'
 
 test.use({ latency: '0' })
 
-test('dashboard (viewer · SKU-000001 · รายวัน)', async ({ page }) => {
+test('dashboard (viewer · SKU-000001 · รายวัน)', async ({ page }, testInfo) => {
+  // ภาพต้นแบบแยกตามระบบ · CI (Linux) ยังไม่มีภาพของตัวเอง → ข้ามพร้อมบอกเหตุผล (เห็นใน report ว่า skipped)
+  // ไม่ใช้ --update-snapshots=missing ใน CI: test จะ "ผ่าน" ด้วยการเขียนภาพใหม่ทุกรอบ = ไม่ได้เทียบอะไรเลย
+  // สร้างภาพของ Linux: workflow "visual baseline (linux)" (สัปดาห์ 4 วัน 5) · ในเครื่องยังล้มถ้าไม่มีภาพ (ให้รู้ว่าต้องสร้าง)
+  test.skip(
+    !!process.env.CI && !process.env.VISUAL_BASELINE && !existsSync(testInfo.snapshotPath('dashboard.png')),
+    `ยังไม่มีภาพต้นแบบของ ${process.platform} · รัน workflow "visual baseline (linux)" แล้ว commit ภาพ`,
+  )
   await openAs(page, 'viewer', '/dashboard')
   await expect(page.getByRole('heading', { name: 'ภาพรวม (Dashboard)' })).toBeVisible()
   await expect(page.locator('.recharts-line-curve').first()).toBeVisible()

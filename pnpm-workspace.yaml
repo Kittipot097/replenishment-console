@@ -1,2 +1,7 @@
 minimumReleaseAgeExclude:
   - vite@8.4.3
+# สัปดาห์ 4 วัน 5: pnpm 12 ล้มทั้งการติดตั้ง (ERR_PNPM_IGNORED_BUILDS) ถ้ามีแพ็กเกจที่มี build script แต่ยังไม่มีใครตัดสินใจ
+# esbuild (มากับ Storybook) มี postinstall · ไม่รันก็ใช้งานได้ (binary ของแต่ละเครื่องมาเป็น optional dependency · ตรวจแล้ว)
+# false = ไม่รัน script และไม่ล้ม (เหมือนที่เครื่อง dev เป็นอยู่) · ไม่ได้อนุญาตให้อะไรรันเพิ่ม
+# ถ้าจะให้รัน: pnpm approve-builds (เจ้าของ repo ตัดสิน) แล้วค่อยลบบรรทัดนี้
+strictDepBuilds: false

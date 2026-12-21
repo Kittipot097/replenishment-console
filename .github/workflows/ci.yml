@@ -1,33 +1,139 @@
+# CI (สัปดาห์ 4 วัน 5) · แยก job: ล้มที่ไหนเห็นทันทีจากชื่อ job · job ที่ไม่พึ่งกันรันขนานกัน
+#
+#   lint ─────┐
+#             ├─▶ unit ──▶ e2e
+#   typecheck ┘└─▶ build + size-limit
+#                  (PR เท่านั้น) unit ──▶ preview (Netlify)
+#
+# ด่านถูกก่อน (lint, typecheck ~1 นาที) · ด่านแพงรอด่านถูกผ่านก่อน (e2e build แอป + Storybook + เปิดเบราว์เซอร์ ~3–4 นาที)
+# ไม่ต้องเสียเวลาเบราว์เซอร์กับโค้ดที่ typecheck ไม่ผ่านอยู่แล้ว
+
 name: CI
 
 on:
+  # ทุก branch: งานแต่ละวันอยู่คนละ branch ได้ผล CI ตั้งแต่ push ไม่ต้องรอเปิด PR
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # push ใหม่ใน branch เดิม → ยกเลิกรอบเก่าที่ยังไม่จบ (ผลของ commit เก่าไม่มีใครดูแล้ว)
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      # v4 รันบน Node 20 ที่ GitHub เลิกรองรับแล้ว (CI เตือนตั้งแต่ PR #1) · รุ่นใหม่รันบน Node 24
-      # pnpm/action-setup v6 รองรับ pnpm 12 และอ่านเวอร์ชันจาก packageManager ใน package.json
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # เรียงจากเร็วไปช้า เพื่อให้ล้มเร็วที่สุด
-      - run: pnpm lint
+      - uses: ./.github/actions/setup
+      - run: pnpm lint # oxlint --deny-warnings: warning ก็ล้ม (สัปดาห์ 4 วัน 3)
       - run: pnpm format:check
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
+
+  unit:
+    needs: [lint, typecheck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: pnpm test
+
+  # size-limit อ่าน dist/.vite/manifest.json จาก build → อยู่ job เดียวกัน (ไม่ต้องส่ง dist ข้าม job)
+  size:
+    name: build + size-limit
+    needs: [lint, typecheck]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: pnpm build
-      # สัปดาห์ 3 วัน 2: JS ที่แต่ละหน้าโหลดต้องไม่เกินเกณฑ์ใน .size-limit.js (อ่านรายชื่อไฟล์จาก manifest ของ build ข้างบน)
-      # เกินเมื่อไร step นี้ exit 1 → PR เป็นสีแดง · ตั้งใจให้ใหญ่ขึ้น = แก้เกณฑ์ในไฟล์นั้นใน PR เดียวกัน
+      # JS ที่แต่ละหน้าโหลดต้องไม่เกินเกณฑ์ใน .size-limit.js (สัปดาห์ 3 วัน 2) · เกิน = exit 1
       - run: pnpm size
+
+  e2e:
+    needs: [unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # chromium ของ Playwright + library ของระบบ (รวม font ภาษาไทย) · ในเครื่อง dev ใช้ Google Chrome แทน (playwright.config.ts)
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      # ล้มแล้วดูได้: trace (pnpm exec playwright show-trace), ภาพ diff ของ visual test, รายงาน HTML
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # preview ของ PR บน Netlify: แอป (mock API ใน service worker) ที่ / และ Storybook ที่ /storybook/
+  # ทำงานเมื่อเจ้าของ repo ใส่ secrets แล้วเท่านั้น (NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID) · ไม่มี = ข้ามพร้อมบอกเหตุผล CI ยังเขียว
+  # PR จาก fork ไม่ได้ secrets (GitHub กันไว้) → ข้ามเหมือนกัน
+  preview:
+    if: github.event_name == 'pull_request'
+    needs: [unit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # เขียน/แก้ความเห็นที่มีลิงก์ preview
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+    steps:
+      - name: ตรวจว่ามี secrets ของ Netlify
+        id: secrets
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::notice title=preview ถูกข้าม::ยังไม่มี NETLIFY_AUTH_TOKEN / NETLIFY_SITE_ID ใน repository secrets (ดู docs/notes/week4-day5.md ข้อ 2.4)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: ./.github/actions/setup
+        if: steps.secrets.outputs.ready == 'true'
+      - name: build แอป (mock) + Storybook
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          VITE_ENABLE_MOCKS=true pnpm exec vite build --outDir dist-preview
+          pnpm storybook:build
+          cp -R storybook-static dist-preview/storybook
+          # SPA: path ที่ไม่ใช่ไฟล์จริง (/proposals, /dashboard) → index.html · ไฟล์จริงเช่น mockServiceWorker.js ไม่ถูกแตะ
+          echo '/*  /index.html  200' > dist-preview/_redirects
+      - name: deploy ไป Netlify (alias ต่อ PR)
+        id: deploy
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          pnpm dlx netlify-cli@27.31.0 deploy --dir dist-preview --alias "pr-${{ github.event.number }}" --json > deploy.json
+          echo "url=$(node -p "require('./deploy.json').deploy_url")" >> "$GITHUB_OUTPUT"
+      - name: ลิงก์ preview ใน PR
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/github-script@v9
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        with:
+          script: |
+            // แก้ความเห็นเดิม ไม่เพิ่มใหม่ทุก push (หาด้วย marker)
+            const marker = '<!-- preview-link -->'
+            const body = `${marker}\n**Preview:** ${process.env.URL}\n\n- แอป (mock API · login เลือกบทบาทได้เลย): ${process.env.URL}\n- Storybook: ${process.env.URL}/storybook/\n\ncommit ${context.sha.slice(0, 7)}`
+            const { owner, repo } = context.repo
+            const issue_number = context.issue.number
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number })
+            const mine = comments.find((c) => c.body?.includes(marker))
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body })
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body })
