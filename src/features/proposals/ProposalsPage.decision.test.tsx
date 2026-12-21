@@ -9,13 +9,15 @@ import { decideProposal } from '../../api/proposals'
 import { proposalKeys } from '../../api/queryKeys'
 import type { OrderProposal, Paginated } from '../../domain/types'
 import { server } from '../../mocks/node'
-import { createGate, loginAs, logout, renderRoute } from '../../test/utils'
+import { cellText, createGate, loginAs, logout, renderRoute, rowOf as rowIn } from '../../test/utils'
 
 const APPROVE = '*/api/proposals/:id/approve'
 
 const table = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
-const rowOf = (id: string) => screen.getByRole('gridcell', { name: id }).closest('tr')!
-const statusOf = (id: string) => within(rowOf(id)).getAllByRole('gridcell').at(-2)!.textContent
+const grid = () => screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
+const rowOf = (id: string) => rowIn(grid(), id)
+// หาคอลัมน์จากหัวคอลัมน์ "สถานะ" · เดิมอ่าน cell รองสุดท้าย (.at(-2)) → ย้ายคอลัมน์แล้ว 8 test ล้มทั้งที่แอปไม่ได้พัง (สัปดาห์ 4 วัน 1)
+const statusOf = (id: string) => cellText(grid(), rowOf(id), 'สถานะ')
 const approveButton = (id: string) => within(rowOf(id)).queryByRole('button', { name: `อนุมัติ ${id}` })
 const savingIndicator = (id: string) => within(rowOf(id)).queryByRole('progressbar', { name: `กำลังบันทึก ${id}` })
 
@@ -76,7 +78,10 @@ describe('สิทธิ์', () => {
     expect(screen.getByRole('columnheader', { name: 'การดำเนินการ' })).toBeInTheDocument()
     for (const id of pendingIds(3)) expect(statusOf(id)).toBe('รออนุมัติ')
     // แถวสถานะอื่นไม่มีปุ่ม (ค้นใน table เท่านั้น เพราะปุ่มกรอง "อนุมัติแล้ว" ด้านบนก็มีข้อความเดียวกัน)
-    const approvedRow = within(grid).getAllByText('อนุมัติแล้ว')[0].closest('tr')!
+    const approvedRow = within(grid)
+      .getAllByRole('row')
+      .slice(1)
+      .find((r) => cellText(grid, r, 'สถานะ') === 'อนุมัติแล้ว')!
     // ตรวจตามชื่อ: ทุกแถวมีปุ่ม "ดูรายละเอียด" ที่ ID แล้ว (สัปดาห์ 2 วัน 5)
     expect(within(approvedRow).queryByRole('button', { name: /^(อนุมัติ|ปฏิเสธ) / })).not.toBeInTheDocument()
     expect(within(approvedRow).getByRole('button', { name: /^ดูรายละเอียด / })).toBeInTheDocument()

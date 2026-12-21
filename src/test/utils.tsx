@@ -88,15 +88,39 @@ export function createGate() {
   return { promise, open }
 }
 
+/** ตำแหน่งของคอลัมน์จากข้อความบนหัวคอลัมน์ (ที่ผู้ใช้เห็น) ไม่ใช่ td ตัวที่ n */
+function columnIndex(table: HTMLElement, label: string) {
+  const index = within(table)
+    .getAllByRole('columnheader')
+    .findIndex((h) => h.textContent?.startsWith(label))
+  if (index < 0) throw new Error(`ไม่พบคอลัมน์ ${label}`)
+  return index
+}
+
+/**
+ * แถวของใบเสนอ id นี้ · หาจากปุ่ม "ดูรายละเอียด <id>" ที่ผู้ใช้เห็น ไม่ใช่ `data-row-key` หรือ `.closest('tr')`
+ * (สัปดาห์ 4 วัน 1)
+ */
+export function rowOf(table: HTMLElement, id: string) {
+  const row = within(table)
+    .getAllByRole('row')
+    .find((r) => within(r).queryByRole('button', { name: `ดูรายละเอียด ${id}` }))
+  if (!row) throw new Error(`ไม่พบแถวของ ${id}`)
+  return row
+}
+
+/** ข้อความใน cell ของแถวนี้ ที่อยู่ใต้หัวคอลัมน์ `label` */
+export function cellText(table: HTMLElement, row: HTMLElement, label: string) {
+  return within(row).getAllByRole('gridcell')[columnIndex(table, label)]?.textContent ?? ''
+}
+
 /**
  * ข้อความในคอลัมน์ `label` ของทุกแถว ตามลำดับบนจอ
  * หาตำแหน่งจากหัวคอลัมน์ ไม่ใช่ td ตัวที่ n: ลำดับคอลัมน์เปลี่ยนได้ (ปักหมุด SKU, คอลัมน์เลือกแถว, ผู้ใช้ซ่อนคอลัมน์)
  * (สัปดาห์ 2 วัน 2: ปักหมุด SKU แล้ว test 3 ตัวที่อ่าน td แรกเป็น ID ล้มพร้อมกัน)
  */
 export function columnTexts(table: HTMLElement, label: string) {
-  const headers = within(table).getAllByRole('columnheader')
-  const index = headers.findIndex((h) => h.textContent?.startsWith(label))
-  if (index < 0) throw new Error(`ไม่พบคอลัมน์ ${label}`)
+  const index = columnIndex(table, label)
   return within(table)
     .getAllByRole('row')
     .slice(1)

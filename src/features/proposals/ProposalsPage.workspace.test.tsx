@@ -9,15 +9,15 @@ import { http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
 import { TABLE_PREFS_KEY } from '../../stores/tablePrefs'
-import { createGate, loginAs, logout, renderRoute } from '../../test/utils'
+import { cellText, createGate, loginAs, logout, renderRoute, rowOf } from '../../test/utils'
 
 const findTable = () => screen.findByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
 const checkbox = (id: string) => screen.getByRole('checkbox', { name: `เลือก ${id}` })
 const selectionStatus = () => screen.getByText(/^(ยังไม่ได้เลือก|เลือกแล้ว)/).textContent
 const detailsButton = (id: string) => screen.getByRole('button', { name: `ดูรายละเอียด ${id}` })
 const statusInTable = (id: string) => {
-  const row = detailsButton(id).closest('tr')!
-  return within(row).getAllByRole('gridcell').at(-2)!.textContent
+  const grid = screen.getByRole('grid', { name: 'รายการใบเสนอสั่งของ' })
+  return cellText(grid, rowOf(grid, id), 'สถานะ')
 }
 
 /** id ของแถวที่เลือกได้ (= รออนุมัติ) n แถวแรก */
