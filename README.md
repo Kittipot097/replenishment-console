@@ -24,7 +24,7 @@ repo สำหรับฝึก frontend สาย **data-heavy React + TypeScr
 | Routing      | TanStack Router (เลือกแล้ว ดูหัวข้อ Decisions)            |
 | Test         | Vitest + Testing Library + MSW, Playwright + axe     |
 | คุณภาพ        | oxlint, Prettier, size-limit, Storybook              |
-| CI/CD        | GitHub Actions + preview deploy (Vercel / Netlify)   |
+| CI/CD        | GitHub Actions + preview deploy ของ PR บน Netlify    |
 
 ## เอกสาร
 
@@ -118,6 +118,23 @@ pnpm build && pnpm size                                                # ขน�
 pnpm analyze                                                           # treemap
 node docs/notes/scripts/profiler-charts.mjs                            # วาดภาพใหม่จาก docs/notes/data/w3d6-profile.json
 ```
+
+## CI/CD
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) รันทุกครั้งที่ push (ทุก branch) และทุก PR · แยก job ให้รู้ทันทีว่าล้มที่ด่านไหน · ด่านแพงรอด่านถูกผ่านก่อน
+
+| job                  | ตรวจอะไร                                                                          | รอ              |
+| -------------------- | --------------------------------------------------------------------------------- | --------------- |
+| `lint`               | oxlint (warning ก็ล้ม) + Prettier                                                   | –               |
+| `typecheck`          | `tsc -b` (แอป, Vite config, E2E)                                                  | –               |
+| `unit`               | Vitest ทั้งหมด (test ที่ล้มขึ้นเป็น annotation ใน PR)                                     | lint, typecheck |
+| `build + size-limit` | production build + ขนาด JS ของแต่ละหน้าไม่เกินเกณฑ์ใน [.size-limit.js](.size-limit.js) | lint, typecheck |
+| `e2e`                | Playwright: flow หลัก, axe ทุกหน้าและทุก story, ภาพ dashboard                         | unit            |
+| `preview` (PR)       | deploy แอป (mock API) + Storybook ไป Netlify แล้วใส่ลิงก์ในความเห็นของ PR              | unit            |
+
+**เปิด preview (เจ้าของ repo ทำครั้งเดียว):** สร้างเว็บเปล่าบน Netlify → เอา Site ID (Site configuration) และ Personal access token (User settings → Applications) ไปใส่ใน GitHub: Settings → Secrets and variables → Actions → `NETLIFY_SITE_ID`, `NETLIFY_AUTH_TOKEN` · ยังไม่ใส่ = job นี้ข้ามพร้อมบอกเหตุผล CI ยังเขียว
+
+**ภาพต้นแบบของ visual test บน Linux:** แท็บ Actions → "visual baseline (linux)" → Run workflow → ดาวน์โหลด artifact → เปิดดูภาพ → วางที่ `e2e/__screenshots__/visual.e2e.ts/` แล้ว commit · ก่อนมีภาพ CI ข้าม visual test (เห็นเป็น skipped)
 
 ## กติกาที่ตั้งไว้กับตัวเอง
 
