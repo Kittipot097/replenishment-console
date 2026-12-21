@@ -17,7 +17,9 @@ test('ทุก story: render ได้และ axe (WCAG 2.2 AA รวมส�
   expect(stories.length).toBeGreaterThanOrEqual(20)
 
   for (const story of stories) {
-    await page.goto(`${STORYBOOK}/iframe.html?id=${story.id}&viewMode=story`)
+    // a11y.manual: addon a11y ของ Storybook สั่ง axe ตรวจเองทุกครั้งที่เปิด story · ชนกับ axe ของ test → "Axe is already running"
+    // ในเครื่องเร็วพอไม่ชน · บน CI ชน (สัปดาห์ 4 วัน 5) · ปิดการตรวจอัตโนมัติของ addon เฉพาะใน test (ใน Storybook ยังตรวจเหมือนเดิม)
+    await page.goto(`${STORYBOOK}/iframe.html?id=${story.id}&viewMode=story&globals=a11y.manual:!true`)
     await expect(page.locator('#storybook-root > *').first()).toBeVisible()
     // รอ transition จบก่อนวัดสี (บทเรียนวัน 2 ข้อ 4.2)
     await page.waitForFunction(() =>
