@@ -9,6 +9,20 @@ repo สำหรับฝึก frontend สาย **data-heavy React + TypeScr
 1. เติมความรู้ที่งาน Senior Frontend สาย supply chain ต้องใช้ แต่ยังไม่เคยทำจริง ได้แก่ server state, ตารางข้อมูลใหญ่, virtualization, performance, RBAC และกราฟ
 2. ได้ผลงานที่เปิดให้คนอื่นดูได้ มีทั้ง test, CI และตัวเลขที่วัดผลได้จริง
 
+![เดโม: login → กรองใบที่รออนุมัติ → อนุมัติ 3 รายการ → อนุมัติแถวเดียวแต่เซิร์ฟเวอร์ตอบ 500 สถานะย้อนกลับแล้วลองใหม่ → เลื่อนตาราง 50,000 แถว → กราฟคาดการณ์เทียบยอดขายจริง](docs/img/demo.gif)
+
+<sub>อัดจาก production build + mock API ด้วย Playwright (`pnpm demo:gif` · [สคริปต์](e2e/demo.record.ts)) · อัดซ้ำได้ภาพเดิมทุกครั้ง เพราะข้อมูลสร้างจาก seed ตายตัว · จุดแดงคือตำแหน่งเมาส์</sub>
+
+## รันในเครื่อง
+
+```bash
+pnpm install
+pnpm dev          # http://localhost:5173 · API เป็น mock (MSW) เลือกบทบาทที่หน้า login ได้เลย
+pnpm check        # lint + format + typecheck + unit + build + size-limit (ชุดเดียวกับ CI)
+pnpm e2e          # Playwright ใน Chrome ที่ติดตั้งอยู่ (build เองก่อนรัน)
+pnpm storybook    # component กลางทุกสถานะ
+```
+
 ## Stack
 
 | เรื่อง         | ใช้                                                   |
@@ -34,7 +48,7 @@ repo สำหรับฝึก frontend สาย **data-heavy React + TypeScr
 | [docs/PLAN.md](docs/PLAN.md)             | แผน 4 สัปดาห์ แบ่งงานรายวัน พร้อมเกณฑ์ว่าผ่านเมื่อไร                        |
 | [docs/DOMAIN.md](docs/DOMAIN.md)         | ข้อมูลและกฎธุรกิจของงานเติมสต๊อก ใช้สร้าง mock data                       |
 | [docs/API.md](docs/API.md)               | สัญญา API ปลอม (MSW) ที่ฝั่ง frontend เรียก                             |
-| [docs/INTERVIEW.md](docs/INTERVIEW.md)   | คลังคำถามเทคนิคพร้อมประเด็นที่คำตอบดีควรมี                                |
+| [docs/INTERVIEW.md](docs/INTERVIEW.md)   | คลังคำถามเทคนิค 26 ข้อ พร้อมคำตอบตัวอย่าง (ซ่อนไว้ ตอบเองก่อน)             |
 | [docs/LESSONS.md](docs/LESSONS.md)       | บันทึกปัญหาที่เจอและวิธีแก้ เขียนทุกวัน                                      |
 | [docs/notes/](docs/notes/)               | บันทึกทบทวนรายวัน: โค้ดทำอะไร ผลการทดลอง และคำถามทบทวนตัวเอง           |
 | [docs/debugging/](docs/debugging/)       | แล็บ debugging: bug 3 ตัวเป็น patch ให้ใส่แล้วหาเองจากอาการ (เฉลยซ่อนไว้) |
@@ -47,9 +61,67 @@ repo สำหรับฝึก frontend สาย **data-heavy React + TypeScr
 | 1     | Server state (TanStack Query)             | ✅    |
 | 2     | ตาราง, virtualization, ฟอร์ม, client state | ✅    |
 | 3     | Performance, กราฟ, RBAC                   | ✅ ¹  |
-| 4     | Testing, debugging, design system, CI/CD  | ⬜    |
+| 4     | Testing, debugging, design system, CI/CD  | ✅ ²  |
 
-¹ เกณฑ์ "CI ล้มจริงเมื่อ bundle เกินเกณฑ์" ล้มในเครื่องแล้ว 3 ครั้ง แต่ยังไม่ได้เห็นบน GitHub (CI รันเมื่อเปิด PR หรือ push เข้า main)
+¹ เกณฑ์ "CI ล้มจริงเมื่อ bundle เกินเกณฑ์" ล้มในเครื่องแล้ว 3 ครั้ง · ตั้งแต่สัปดาห์ 4 วัน 5 CI รันทุก branch แล้ว แต่ยังไม่ได้ push ของที่ตั้งใจให้เกินขึ้นไปดูบน GitHub (แบบฝึกข้อ 1 ใน [notes สัปดาห์ 4 วัน 5](docs/notes/week4-day5.md))
+² ฝั่ง Claude ทำครบ · เกณฑ์ "อธิบาย bug ทั้ง 3 จุดได้ว่าใช้เครื่องมืออะไรหาเจอ" เป็นของเจ้าของ repo ทำเองใน [แล็บ debugging](docs/debugging/README.md)
+
+## Architecture
+
+แอปหน้าเดียว (SPA) ไม่มี backend จริง · API ทั้งหมดเป็น MSW ที่ทำตามสัญญาใน [docs/API.md](docs/API.md) · ตอน dev และ preview deploy รันใน service worker ของเบราว์เซอร์ · ตอน test รันใน Node · โค้ดแอปไม่รู้ว่าคุยกับ mock
+
+```mermaid
+flowchart TD
+  Url["URL<br/>ฟิลเตอร์ · หน้า · การเรียง"]
+  subgraph App["แอป (src/)"]
+    Routes["routes/<br/>TanStack Router · route guard"] --> Features["features/*<br/>หน้าและ hook ของแต่ละเรื่อง"]
+    Features --> Components["components/<br/>design system กลาง"]
+    Features --> Stores["stores · session<br/>Zustand (client state)"]
+    Features --> Api["api/<br/>query key · query/mutation · apiFetch"]
+    Api --> Domain["domain/<br/>type + กฎธุรกิจ (pure function)"]
+  end
+  Url -->|"validateSearch (Zod)"| Routes
+  Api -->|"fetch + token<br/>refresh เมื่อได้ 401"| Mock["mocks/<br/>MSW handler · db จาก seed ตายตัว"]
+  Mock --> Domain
+```
+
+| โฟลเดอร์                   | หน้าที่                                                                                                              | ห้าม                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `src/routes/`             | ประกาศ URL, schema ของ search params, route guard (`_authenticated`) · ไฟล์บางๆ ชี้ไปที่หน้าใน `features/`              | มี logic ของหน้า                                                                                              |
+| `src/features/<เรื่อง>/`    | หน้า + hook + test ของเรื่องนั้นอยู่ด้วยกัน (proposals, exceptions, parameters, dashboard, session)                        | import ข้าม feature (ใช้ของกลางผ่าน `components/`, `api/`)                                                     |
+| `src/components/`         | design system: `DataTable`, `FilterBar`, `StatusChip`, `EmptyState`, `ErrorState`, `GuardedButton` · มี story ทุกตัว | รู้จัก API หรือ query                                                                                           |
+| `src/api/`                | ชั้นเดียวที่คุยกับ HTTP · `apiFetch` (token, refresh, แปลง error) · query key factory · นโยบาย retry                     | component เรียก `fetch` เอง                                                                                  |
+| `src/domain/`             | type และกฎธุรกิจจาก [DOMAIN.md](docs/DOMAIN.md) · ใช้ร่วมกันทั้งแอปและ mock (เช่น ตารางสิทธิ์, การเปลี่ยนสถานะ)                | import React หรือไลบรารี UI                                                                                   |
+| `src/mocks/`              | MSW handler · สร้างข้อมูลจาก seed ตายตัว · สวิตช์ latency / error ผ่าน `localStorage`                                    | ติดไปกับ bundle ของแอป (`main.tsx` โหลดแบบ dynamic เฉพาะตอนเปิด mock · ข้อยกเว้นเดียวคือ ErrorLab อ่านค่าคงที่ของสวิตช์) |
+| `src/labs/` · `race-lab/` | ของทดลองเพื่อเรียน (Redux Toolkit เทียบ Zustand, race condition 3 แบบ)                                                | ใช้ในหน้าจริง                                                                                                  |
+
+### ข้อมูลแต่ละอย่างอยู่ที่ไหน
+
+| ข้อมูล                                    | อยู่ที่                                                                        | เพราะ                                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ใบเสนอ, parameter, exception, dashboard | TanStack Query (cache ตาม key)                                             | เป็นของเซิร์ฟเวอร์ เก่าได้ ต้อง refetch / invalidate                          |
+| ตัวกรอง, หน้า, การเรียง, SKU ที่ดูในกราฟ      | URL                                                                        | แชร์ลิงก์ได้ · back/forward ได้ · login ใหม่แล้วกลับมาที่เดิม                     |
+| แถวที่เลือก, drawer ที่เปิดอยู่ (เก็บแค่ id)      | Zustand [`proposalWorkspace`](src/features/proposals/proposalWorkspace.ts) | อยู่นานกว่าหน้า (ไปหน้าอื่นแล้วกลับมายังอยู่) · ล้างเมื่อเปลี่ยนตัวกรองหรือผู้ใช้            |
+| density, คอลัมน์ที่ซ่อน, ความกว้างคอลัมน์       | `localStorage` (density ผ่าน Zustand `persist`)                             | ความชอบของเครื่องนี้ อยู่ข้าม refresh · ค่าที่อ่านกลับมาตรวจก่อนใช้ (ค่าผิด = ค่าเริ่มต้น) |
+| token                                   | memory ใน [`session.ts`](src/features/session/session.ts)                  | ไม่เก็บลง storage · reload = login ใหม่                                   |
+| ข้อความที่กำลังพิมพ์, dialog ไหนเปิด           | `useState` ใน component ที่ใช้                                                | ไม่มีใครอื่นต้องรู้ · state อยู่ใกล้ที่ใช้ = render น้อย (สัปดาห์ 3 วัน 1)              |
+
+### เส้นทางของการกด "อนุมัติ" หนึ่งแถว
+
+1. หน้าถามสิทธิ์เป็น action (`useCan('proposal:approve')`) ไม่ถามชื่อบทบาท · ไม่มีสิทธิ์: ในตารางไม่มีปุ่ม · ใน drawer ปุ่มจางลงแต่ focus ได้ พร้อมเหตุผลบนจอ ([`GuardedButton`](src/components/GuardedButton.tsx))
+2. [`useProposalDecision`](src/features/proposals/useProposalDecision.ts) `onMutate`: ยกเลิก refetch ที่ค้าง → เปลี่ยนสถานะใน cache ทุกที่ที่มีแถวนี้ (ทุก list + drawer) ทันที
+3. [`apiFetch`](src/api/client.ts) ใส่ token · ได้ 401 → refresh ครั้งเดียวแม้หลาย request ชนกัน แล้วส่งซ้ำ · error อื่นแปลงเป็น `ApiError` พร้อม `requestId`
+4. MSW ตรวจ token → สิทธิ์ → สถานะ (409 ถ้ามีคนทำไปก่อน) ด้วยกฎชุดเดียวกับแอปใน `domain/`
+5. ล้ม → ย้อนเฉพาะแถวนั้น + [`DecisionFailureSnackbar`](src/features/proposals/DecisionFailureSnackbar.tsx) (อะไรไม่สำเร็จ / จอตอนนี้เป็นอย่างไร / ลองใหม่ + รหัสอ้างอิง)
+6. `onSettled`: ถ้าเป็นคำสั่งสุดท้ายที่ค้าง → invalidate `['proposals']` (โหลด list และ drawer ใหม่จากเซิร์ฟเวอร์)
+
+### test แต่ละชั้นพิสูจน์อะไร
+
+| ชั้น                 | เครื่องมือ                                      | จำนวน (สัปดาห์ 4 วัน 6) | ใช้กับ                                                                     |
+| ------------------ | -------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
+| unit + integration | Vitest + Testing Library + MSW (Node, jsdom) | 458 test · 45 ไฟล์    | กฎธุรกิจ, schema, retry · ทั้งหน้าผ่าน router + Query จริง คุมแค่เซิร์ฟเวอร์         |
+| story              | Storybook portable stories ใน Vitest         | (รวมในข้างบน)         | ทุก story render ได้ + axe (ไม่รวมสี)                                        |
+| E2E                | Playwright + production build + MSW ใน SW    | 17 test · 4 ไฟล์      | flow ละบทบาท · axe รวมสีทุกหน้าและทุก story · ภาพ dashboard · focus ring จริง |
 
 ## Performance
 
@@ -94,17 +166,18 @@ production build · เลื่อนเร็ว (ประมาณ 7,200px/�
 
 gzip · JS เท่านั้น · นับจาก `dist/.vite/manifest.json` (ทุก chunk ที่หน้านั้น import แบบ static) · `pnpm size` ตรวจใน CI และล้มเมื่อเกินเกณฑ์
 
-| หน้า                            | ก่อนวัน 2  | หลังวัน 2      | ตอนนี้ (หลังวัน 5) | เกณฑ์   |
-| ------------------------------ | -------- | ------------ | -------------- | ------ |
-| entry (ทุกหน้าโหลด)              | 180.0 kB | **170.5 kB** | 171.98 kB      | 173 kB |
-| `/proposals` (หน้าแรก)          | 275.0 kB | **262.9 kB** | 265.25 kB      | 267 kB |
-| `/exceptions`                  | 250.7 kB | 241.4 kB     | 242.55 kB      | 244 kB |
-| `/parameters/$sku/$locationId` | 241.4 kB | 243.1 kB     | 244.88 kB      | 246 kB |
-| `/dashboard` (ใหม่วัน 3)         | –        | –            | 336.93 kB      | 339 kB |
+| หน้า                            | ก่อนวัน 2  | หลังวัน 2      | หลังวัน 5   | ตอนนี้ (สัปดาห์ 4 วัน 6) | เกณฑ์   |
+| ------------------------------ | -------- | ------------ | --------- | ------------------- | ------ |
+| entry (ทุกหน้าโหลด)              | 180.0 kB | **170.5 kB** | 171.98 kB | 172.12 kB           | 173 kB |
+| `/proposals` (หน้าแรก)          | 275.0 kB | **262.9 kB** | 265.25 kB | 265.86 kB           | 267 kB |
+| `/exceptions`                  | 250.7 kB | 241.4 kB     | 242.55 kB | 242.88 kB           | 244 kB |
+| `/parameters/$sku/$locationId` | 241.4 kB | 243.1 kB     | 244.88 kB | 245.08 kB           | 246 kB |
+| `/dashboard` (ใหม่วัน 3)         | –        | –            | 336.93 kB | 337.74 kB           | 339 kB |
 
 - วัน 2: `zod` ตัวเต็ม → `zod/mini` สำหรับ search params ที่อยู่ใน chunk หลัก (−9.5 kB) · drawer รายละเอียดเป็น `React.lazy` โหลดล่วงหน้าเมื่อชี้/focus (−2.6 kB)
 - หลังวัน 2 โตขึ้นเพราะงานใหม่ที่ต้องอยู่ในทุกหน้า: route guard และ refresh token · ทุกครั้งที่ทำให้เกินเกณฑ์ แก้เกณฑ์ใน `.size-limit.js` พร้อมเหตุผลในการเปลี่ยนแปลงเดียวกัน (วัน 4 ย้ายโค้ดออกจาก entry แทนการขยับ · วัน 5 ขยับ `/proposals` 265 → 267 kB)
 - Recharts (+ d3, Redux Toolkit ที่ใช้ภายใน) ~130 kB gzip อยู่เฉพาะ chunk ของ `/dashboard`
+- สัปดาห์ 4: ทั้งหมดที่โตขึ้น (+0.14 ถึง +0.81 kB) มาจากวัน 4 (theme และ component กลาง · `/dashboard` +0.81 คือ `DataTable`) · วัน 5–6 ไม่ได้แก้โค้ดของแอป · ยังไม่ขยับเกณฑ์ ที่ว่างเหลือน้อยสุด `/proposals` 1.14 kB และ `/dashboard` 1.26 kB ([notes สัปดาห์ 4 วัน 4 ข้อ 3.3](docs/notes/week4-day4.md))
 
 | ก่อนวัน 2                                                                                        | หลังวัน 2                                                                                             |
 | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -145,8 +218,23 @@ node docs/notes/scripts/profiler-charts.mjs                            # วา�
 
 ## Decisions
 
-| วันที่        | เรื่อง       | เลือก                | เหตุผล                                                                                                                                               | ตัวที่ไม่เลือก                                                                         |
-| ---------- | ---------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 2026-12-14 | UI library | **MUI**             | ต่อกับ TanStack Table ที่เขียนเองได้ง่าย ทำให้ได้ฝึกตารางจริงในสัปดาห์ 2 · เห็นในประกาศรับสมัครงานบ่อย · ปรับ theme ต่อเป็น design system ได้ (สัปดาห์ 4)                  | Ant Design: ตารางสำเร็จรูปทำงานแทนเยอะเกินไป ทำให้ไม่ได้ฝึก TanStack Table               |
-| 2026-12-14 | Router     | **TanStack Router** | search params แบบ type-safe และตรวจด้วย Zod ได้ เหมาะกับโจทย์ "เก็บฟิลเตอร์ไว้ใน URL" (สัปดาห์ 1 วัน 2) · ทำงานร่วมกับ TanStack Query ได้ดี (preload ผ่าน `loader`) | React Router: ใช้แพร่หลายกว่า แต่ search params เป็น string ต้อง parse และตรวจ type เอง |
-| 2026-12-14 | Linter     | **oxlint**          | เป็นค่าเริ่มต้นของ template Vite ตอนนี้ และเร็วกว่ามาก                                                                                                       | ESLint: ระบบ plugin ใหญ่กว่า                                                        |
+| วันที่        | เรื่อง              | เลือก                                                                                                | เหตุผล                                                                                                                                               | ตัวที่ไม่เลือก                                                                         |
+| ---------- | ----------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 2026-12-14 | UI library        | **MUI**                                                                                             | ต่อกับ TanStack Table ที่เขียนเองได้ง่าย ทำให้ได้ฝึกตารางจริงในสัปดาห์ 2 · เห็นในประกาศรับสมัครงานบ่อย · ปรับ theme ต่อเป็น design system ได้ (สัปดาห์ 4)                  | Ant Design: ตารางสำเร็จรูปทำงานแทนเยอะเกินไป ทำให้ไม่ได้ฝึก TanStack Table               |
+| 2026-12-14 | Router            | **TanStack Router**                                                                                 | search params แบบ type-safe และตรวจด้วย Zod ได้ เหมาะกับโจทย์ "เก็บฟิลเตอร์ไว้ใน URL" (สัปดาห์ 1 วัน 2) · ทำงานร่วมกับ TanStack Query ได้ดี (preload ผ่าน `loader`) | React Router: ใช้แพร่หลายกว่า แต่ search params เป็น string ต้อง parse และตรวจ type เอง |
+| 2026-12-14 | Linter            | **oxlint**                                                                                          | เป็นค่าเริ่มต้นของ template Vite ตอนนี้ และเร็วกว่ามาก                                                                                                       | ESLint: ระบบ plugin ใหญ่กว่า                                                        |
+| 2026-12-15 | Optimistic update | **ย้อนเฉพาะแถวที่ล้ม** + โหลดใหม่เมื่อเป็นคำสั่งสุดท้ายที่ค้าง                                                     | กดอนุมัติ A แล้ว B ติดกัน A ล้ม → restore snapshot ของ A ทำให้ B ย้อนด้วยทั้งที่ไม่ได้ล้ม ([notes](docs/notes/week1-day5.md))                                        | snapshot ทั้ง list แบบตัวอย่างในเอกสารของ TanStack Query                              |
+| 2026-12-15 | Retry             | **เฉพาะ error ชั่วคราว** (เน็ต, 5xx, 408, 429 ตาม `Retry-After`) สูงสุด 2 ครั้ง · mutation ไม่ retry เอง    | 4xx ส่งซ้ำก็ได้คำตอบเดิม และทำให้ผู้ใช้รอ error นานขึ้น · POST ซ้ำอาจอนุมัติซ้ำ ([notes](docs/notes/week1-day4.md))                                                 | ค่าเริ่มต้น retry 3 ครั้งทุก error                                                       |
+| 2026-12-16 | ตารางใหญ่          | **Proposals เรียง/กรองที่เซิร์ฟเวอร์ · Exceptions โหลดครั้งเดียวแล้ว virtualize** ด้วย `<table>` จริง           | ตัดสินจาก "ข้อมูลทั้งหมดอยู่ในเครื่องหรือยัง" · `<table>` + แถวเว้นที่บน/ล่าง เก็บ semantics ของตารางไว้ให้ screen reader ([notes](docs/notes/week2-day3.md))          | วาดทุกแถว (500,122 node, 37fps) · `display: grid` + `position: absolute` ทุกแถว     |
+| 2026-12-16 | ฟอร์มตัวเลข         | **เก็บเป็นข้อความ ให้ Zod แปลง** · error ข้ามฟิลด์ลงช่องเดียวกับที่เซิร์ฟเวอร์ใส่                                   | `type="number"` คืน `''` เมื่อพิมพ์ผิด บอกไม่ได้ว่าผิดตรงไหน · ตรงกับเซิร์ฟเวอร์ 2,000 กรณี ([notes](docs/notes/week2-day4.md))                                    | `type="number"`                                                                   |
+| 2026-12-17 | Client state      | **Zustand 2 store แยกตามอายุข้อมูล** · store เก็บแค่ id                                                  | client state เหลือน้อยเพราะ server state อยู่ใน Query · gzip 2.1 kB ([LESSONS](docs/LESSONS.md))                                                        | Redux Toolkit (21 kB · เขียนเทียบไว้ใน `src/labs/redux/`) · Context (ไม่มี selector)   |
+| 2026-12-18 | คีย์บอร์ดในตาราง     | **`role="grid"` แบบ roving tabindex**                                                               | จุดหยุด Tab 207 → 1 ต่อหน้า · flow อนุมัติ 10 แถว 86 → 22 Tab ([notes](docs/notes/week2-day6.md))                                                          | ตารางปกติที่ทุกปุ่มอยู่ในลำดับ Tab                                                         |
+| 2026-12-19 | Bundle            | **`zod/mini` สำหรับ search params** · drawer เป็น `React.lazy` + โหลดล่วงหน้าเมื่อชี้                       | schema อยู่ใน route config = ทุกหน้าโหลด · entry 180.0 → 170.5 kB ([notes](docs/notes/week3-day2.md))                                                   | zod ตัวเต็มทุกที่                                                                      |
+| 2026-12-20 | กราฟ              | **2 กราฟแทน 2 แกน Y** · รายสัปดาห์ = เฉลี่ยต่อวันที่มีข้อมูล · null ≠ 0                                        | หน่วยและสเกลต่างกัน · ผลรวมทำให้สัปดาห์ที่ขาดบางวันดูตก ([notes](docs/notes/week3-day3.md))                                                                   | กราฟเดียว 2 แกน · `granularity=week` ของ API (ผลรวม)                               |
+| 2026-12-20 | ปุ่มที่ไม่มีสิทธิ์         | **`aria-disabled` + เหตุผลบนจอ** ตรงที่ผู้ใช้คาดว่าจะเจอ · ซ่อนในที่อื่น                                        | `disabled` หลุดจากลำดับ Tab ผู้ใช้คีย์บอร์ดไม่รู้ว่ามีปุ่ม · การบังคับจริงอยู่ที่ API (403) ([notes](docs/notes/week3-day4.md))                                           | `disabled` · tooltip (จอสัมผัสไม่มี hover)                                            |
+| 2026-12-20 | Token             | **อยู่ใน memory · refresh เมื่อได้ 401 ครั้งเดียวแม้ชนกัน**                                                   | timer หยุดตอน laptop พับ และนาฬิกาไม่ตรงกับเซิร์ฟเวอร์ ยังต้องรับ 401 อยู่ดี ([notes](docs/notes/week3-day5.md))                                                  | `localStorage` · ตั้งเวลา refresh ล่วงหน้าอย่างเดียว                                    |
+| 2026-12-21 | E2E               | **production build + MSW ใน service worker** · Chrome ที่ติดตั้งอยู่ในเครื่อง, chromium ของ Playwright ใน CI | ทดสอบของที่จะ deploy จริง · ไม่ต้องดาวน์โหลดเบราว์เซอร์ในเครื่อง ([notes](docs/notes/week4-day2.md))                                                          | dev server · backend จริง                                                          |
+| 2026-12-21 | Visual test       | **เฉพาะ dashboard** · `threshold: 0.05`, `maxDiffPixels: 100` จากการวัด                              | กราฟ SVG ตรวจด้วย role ไม่ได้ · ค่าเริ่มต้นมองฟ้ากับเขียวเป็นสีเดียวกัน ([notes](docs/notes/week4-day2.md))                                                       | ทุกหน้า · ค่าเริ่มต้น `threshold: 0.2`                                                  |
+| 2026-12-21 | Design system     | **component กลางชิ้นเล็ก + `DataTable` สำหรับตารางอ่านอย่างเดียว** · tone แทนชื่อสี                           | ตารางใหญ่มีพฤติกรรมเฉพาะ รวมเป็นตัวเดียวได้ props หลายสิบตัว ([notes](docs/notes/week4-day4.md))                                                             | `DataTable` ตัวเดียวทุกตาราง                                                         |
+| 2026-12-21 | CI/CD             | **รันทุก push ทุก branch · แยก job · preview บน Netlify**                                              | CI เดิมรันแค่ PR/main → install พังตั้งแต่วัน 4 โดยไม่มีใครรู้ ([notes](docs/notes/week4-day5.md))                                                              | รันเฉพาะ PR · job เดียว                                                             |
+| 2026-12-21 | GIF เดโม          | **อัดด้วย Playwright จากสคริปต์** (`pnpm demo:gif`)                                                     | อัดใหม่ได้ภาพเดิมทุกครั้งที่หน้าตาเปลี่ยน · สคริปต์ล้มถ้าหาปุ่มไม่เจอ แทนที่จะอัดภาพผิด ([notes](docs/notes/week4-day6.md))                                                | อัดหน้าจอด้วยมือ                                                                      |

@@ -23,7 +23,8 @@
     "debug-lab:check": "for f in docs/debugging/*.patch; do git apply --check \"$f\" || exit 1; done && echo 'แล็บ debugging: patch ใส่ได้ครบ'",
     "e2e:update": "playwright test --update-snapshots=changed",
     "e2e:serve": "VITE_ENABLE_MOCKS=true vite build --outDir dist-e2e && vite preview --outDir dist-e2e --port 4180 --strictPort",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm size"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm size",
+    "demo:gif": "playwright test -c playwright.demo.config.ts && node scripts/demo-gif.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
