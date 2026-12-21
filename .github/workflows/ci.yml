@@ -46,7 +46,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      # github-actions: test ที่ล้มขึ้นเป็น annotation (ตรงบรรทัดใน PR และอ่านผ่าน API ได้โดยไม่ต้องเปิด log)
+      - run: pnpm test --reporter=default --reporter=github-actions
 
   # size-limit อ่าน dist/.vite/manifest.json จาก build → อยู่ job เดียวกัน (ไม่ต้องส่ง dist ข้าม job)
   size:
