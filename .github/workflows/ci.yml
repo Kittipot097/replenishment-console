@@ -71,11 +71,16 @@ jobs:
     needs: [unit]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # รันใน image ของ Playwright (chromium + library + font ครบในตัว) · ภาพของ visual test ขึ้นกับ font ของเครื่อง
+    # เครื่องของ GitHub + `playwright install --with-deps` ได้ font ต่างจาก image นี้ → ภาพที่สร้างใน Docker ต่างกัน 22,128 pixel
+    # ใช้ image เดียวกันทุกที่ = สร้างภาพต้นแบบในเครื่องได้ด้วย docker (docs/notes/week4-followup.md ข้อ 8)
+    # tag ต้องตรงกับเวอร์ชันของ @playwright/test ใน package.json
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host # Chromium ใช้ shared memory · ค่าเริ่มต้นของ Docker เล็กเกินไป (คำแนะนำของ Playwright)
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # chromium ของ Playwright + library ของระบบ (รวม font ภาษาไทย) · ในเครื่อง dev ใช้ Google Chrome แทน (playwright.config.ts)
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       # ล้มแล้วดูได้: trace (pnpm exec playwright show-trace), ภาพ diff ของ visual test, รายงาน HTML
       - uses: actions/upload-artifact@v7
