@@ -22,6 +22,7 @@
     "e2e": "playwright test",
     "debug-lab:check": "for f in docs/debugging/*.patch; do git apply --check \"$f\" || exit 1; done && echo 'แล็บ debugging: patch ใส่ได้ครบ'",
     "e2e:update": "playwright test --update-snapshots=changed",
+    "e2e:baseline:linux": "docker run --rm --platform linux/amd64 --ipc=host -v \"$PWD:/work\" -v /work/node_modules -w /work -e CI=1 -e VISUAL_BASELINE=1 mcr.microsoft.com/playwright:v1.66.1-noble bash -c 'npm i -g pnpm@12.26.0 >/dev/null && pnpm install --frozen-lockfile && pnpm exec playwright test e2e/visual.e2e.ts --update-snapshots=all'",
     "e2e:serve": "VITE_ENABLE_MOCKS=true vite build --outDir dist-e2e && vite preview --outDir dist-e2e --port 4180 --strictPort",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm size",
     "demo:gif": "playwright test -c playwright.demo.config.ts && node scripts/demo-gif.mjs"

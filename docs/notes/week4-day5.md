@@ -149,7 +149,7 @@ frozen = ติดตั้งตาม lockfile เป๊ะ ห้ามแก
 1. **CI ล้มเมื่อ bundle เกิน (เกณฑ์สัปดาห์ 3):** สร้าง branch ใหม่ · ใน `src/lib/withDefault.ts` เปลี่ยน `import * as z from 'zod/mini'` เป็น `from 'zod'` (zod ตัวเต็มกลับเข้า entry) · push · ดูแท็บ Actions: job "build + size-limit" ควรแดงที่ step `pnpm size` · ลบ branch นั้น · เขียน LESSONS ช่อง ⬜ หลังข้อนี้
 2. **เปิด preview:** ทำตาม README หัวข้อ CI/CD (Netlify + secrets) · เปิด PR ของ branch ไหนก็ได้ · ดูความเห็นที่มีลิงก์ · push อีกครั้งแล้วดูว่าความเห็นถูกแก้ ไม่ใช่เพิ่ม
 3. **unit ที่ล้มครั้งเดียว:** ถ้าเกิดอีก เปิด annotation ใน PR ดูชื่อ test · เทียบกับสมมติฐานในข้อ 4.3
-4. **ภาพต้นแบบ Linux:** รัน workflow "visual baseline (linux)" · ดาวน์โหลด · เทียบกับภาพของ macOS (font ภาษาไทยต่างกันแค่ไหน) · commit แล้วดูว่า visual test บน CI เปลี่ยนจาก skipped เป็น passed
+4. **ภาพต้นแบบ Linux:** สร้างแล้ว 2026-12-23 ([week4-followup.md](week4-followup.md) ข้อ 8) · ฝึกต่อได้: เปิด `e2e/__screenshots__/visual.e2e.ts/` เทียบภาพ linux กับ darwin (font ภาษาไทยต่างกันแค่ไหน · ทำไมป้ายวันที่บนแกนไม่ตรงกัน)
 
 ## 7. ตัวเลข bundle
 

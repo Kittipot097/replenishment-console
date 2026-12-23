@@ -341,7 +341,7 @@
     - **ถูกและเร็วก่อน แพงทีหลัง แยก job ให้รู้ทันทีว่าล้มที่ด่านไหน:** lint + typecheck (ขนานกัน) → unit + build/size-limit (ขนานกัน) → E2E · preview deploy ของ PR หลัง unit ผ่าน
     - แต่ละด่าน: lint (warning ก็ล้ม) + format · `tsc -b` ทุก project (แอป, config, E2E) · unit (test ที่ล้มขึ้นเป็น annotation ใน PR) · build + ขนาด JS ต่อหน้า · E2E กับ production build (flow, axe, ภาพ) + เก็บ report/trace เมื่อล้ม
     - **รันทุก push ทุก branch ไม่ใช่แค่ main:** เดิม CI รันแค่ PR/main → install พังมาตั้งแต่วัน 4 โดยไม่มีใครรู้ (pnpm 12 ล้มเพราะ build script ของ esbuild) · ในเครื่องผ่านเพราะติดตั้งไว้แล้ว
-    - **ด่านที่ผ่านแบบไม่มีความหมายแย่กว่าไม่มี:** visual test บน Linux ยังไม่มีภาพต้นแบบ → ข้ามพร้อมเหตุผล (เห็นเป็น skipped) ไม่ใช่สร้างภาพใหม่แล้วผ่าน · ไม่ retry test ที่ล้ม
+    - **ด่านที่ผ่านแบบไม่มีความหมายแย่กว่าไม่มี:** ตอนที่ visual test บน Linux ยังไม่มีภาพต้นแบบ → ข้ามพร้อมเหตุผล (เห็นเป็น skipped) ไม่ใช่สร้างภาพใหม่แล้วผ่าน · ตอนนี้มีภาพแล้ว (สร้างใน image เดียวกับ CI · ภาพแรกที่สร้างใน Docker ตอนที่ CI ยังไม่ได้ใช้ image ต่างกัน 22,128 pixel เพราะ font) · ไม่ retry test ที่ล้ม
     - อื่นๆ: concurrency ยกเลิกรอบเก่าของ branch เดียวกัน · `permissions: contents: read` · secrets เฉพาะ job ที่ใช้ (preview) · composite action สำหรับ setup ที่ซ้ำกัน
 
     </details>

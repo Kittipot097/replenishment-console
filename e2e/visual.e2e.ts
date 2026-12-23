@@ -16,12 +16,13 @@ import { expect, openAs, test } from './fixtures'
 test.use({ latency: '0' })
 
 test('dashboard (viewer · SKU-000001 · รายวัน)', async ({ page }, testInfo) => {
-  // ภาพต้นแบบแยกตามระบบ · CI (Linux) ยังไม่มีภาพของตัวเอง → ข้ามพร้อมบอกเหตุผล (เห็นใน report ว่า skipped)
+  // ภาพต้นแบบแยกตามระบบ · บน CI ถ้ายังไม่มีภาพของระบบนั้น → ข้ามพร้อมบอกเหตุผล (เห็นใน report ว่า skipped)
   // ไม่ใช้ --update-snapshots=missing ใน CI: test จะ "ผ่าน" ด้วยการเขียนภาพใหม่ทุกรอบ = ไม่ได้เทียบอะไรเลย
-  // สร้างภาพของ Linux: workflow "visual baseline (linux)" (สัปดาห์ 4 วัน 5) · ในเครื่องยังล้มถ้าไม่มีภาพ (ให้รู้ว่าต้องสร้าง)
+  // สร้างภาพของ Linux: pnpm e2e:baseline:linux (Docker · image เดียวกับ job e2e) หรือ workflow "visual baseline (linux)"
+  // ในเครื่องยังล้มถ้าไม่มีภาพ (ให้รู้ว่าต้องสร้าง)
   test.skip(
     !!process.env.CI && !process.env.VISUAL_BASELINE && !existsSync(testInfo.snapshotPath('dashboard.png')),
-    `ยังไม่มีภาพต้นแบบของ ${process.platform} · รัน workflow "visual baseline (linux)" แล้ว commit ภาพ`,
+    `ยังไม่มีภาพต้นแบบของ ${process.platform} · pnpm e2e:baseline:linux หรือ workflow "visual baseline (linux)" แล้ว commit ภาพ`,
   )
   await openAs(page, 'viewer', '/dashboard')
   await expect(page.getByRole('heading', { name: 'ภาพรวม (Dashboard)' })).toBeVisible()

@@ -202,12 +202,12 @@ node docs/notes/scripts/profiler-charts.mjs                            # วา�
 | `typecheck`          | `tsc -b` (แอป, Vite config, E2E)                                                                 | –               |
 | `unit`               | Vitest ทั้งหมด (test ที่ล้มขึ้นเป็น annotation ใน PR · ล้มแบบอื่น เช่น worker ตาย: ท้าย log ขึ้นเป็น annotation) | lint, typecheck |
 | `build + size-limit` | production build + ขนาด JS ของแต่ละหน้าไม่เกินเกณฑ์ใน [.size-limit.js](.size-limit.js)                | lint, typecheck |
-| `e2e`                | Playwright: flow หลัก, axe ทุกหน้าและทุก story, ภาพ dashboard                                        | unit            |
+| `e2e`                | Playwright: flow หลัก, axe ทุกหน้าและทุก story, ภาพ dashboard (ใน image ของ Playwright)              | unit            |
 | `preview` (PR)       | deploy แอป (mock API) + Storybook ไป Netlify แล้วใส่ลิงก์ในความเห็นของ PR                             | unit            |
 
 **เปิด preview (เจ้าของ repo ทำครั้งเดียว):** สร้างเว็บเปล่าบน Netlify → เอา Site ID (Site configuration) และ Personal access token (User settings → Applications) ไปใส่ใน GitHub: Settings → Secrets and variables → Actions → `NETLIFY_SITE_ID`, `NETLIFY_AUTH_TOKEN` · ยังไม่ใส่ = job นี้ข้ามพร้อมบอกเหตุผล CI ยังเขียว
 
-**ภาพต้นแบบของ visual test บน Linux:** แท็บ Actions → "visual baseline (linux)" → Run workflow → ดาวน์โหลด artifact → เปิดดูภาพ → วางที่ `e2e/__screenshots__/visual.e2e.ts/` แล้ว commit · ก่อนมีภาพ CI ข้าม visual test (เห็นเป็น skipped)
+**ภาพต้นแบบของ visual test บน Linux:** job `e2e` รันใน image `mcr.microsoft.com/playwright:v1.66.1-noble` (font ของภาพขึ้นกับเครื่อง · ใช้ image เดียวกันทุกที่) · สร้างใหม่เมื่อตั้งใจเปลี่ยนหน้าตา: `pnpm e2e:baseline:linux` (ต้องมี Docker · `node_modules` ของเครื่องไม่ถูกแตะ) → เปิดดูภาพใน git diff → commit · ไม่มี Docker: แท็บ Actions → "visual baseline (linux)" → Run workflow → ดาวน์โหลด artifact · เปลี่ยนเวอร์ชันของ Playwright ต้องเปลี่ยน tag ของ image ใน `ci.yml`, `visual-baseline.yml` และ script นี้ด้วย
 
 ## กติกาที่ตั้งไว้กับตัวเอง
 
@@ -239,3 +239,4 @@ node docs/notes/scripts/profiler-charts.mjs                            # วา�
 | 2026-12-21 | CI/CD             | **รันทุก push ทุก branch · แยก job · preview บน Netlify**                                              | CI เดิมรันแค่ PR/main → install พังตั้งแต่วัน 4 โดยไม่มีใครรู้ ([notes](docs/notes/week4-day5.md))                                                              | รันเฉพาะ PR · job เดียว                                                             |
 | 2026-12-21 | GIF เดโม          | **อัดด้วย Playwright จากสคริปต์** (`pnpm demo:gif`)                                                     | อัดใหม่ได้ภาพเดิมทุกครั้งที่หน้าตาเปลี่ยน · สคริปต์ล้มถ้าหาปุ่มไม่เจอ แทนที่จะอัดภาพผิด ([notes](docs/notes/week4-day6.md))                                                | อัดหน้าจอด้วยมือ                                                                      |
 | 2026-12-23 | test ที่ล้มแบบสุ่ม     | **เพิ่มหลักฐานที่เห็นตอนล้ม ไม่เพิ่ม retry/timeout** · unit: ท้าย log เป็น annotation · e2e: `mswStarted`       | ทำซ้ำไม่ได้และไม่รู้สาเหตุ · retry ซ่อนปัญหา · reporter เดิมไม่รายงาน worker ที่ตาย ([notes](docs/notes/week4-followup.md))                                      | `retries` ใน config · ขยาย timeout                                                |
+| 2026-12-23 | ภาพต้นแบบ Linux    | **E2E บน CI รันใน image ของ Playwright** · ภาพสร้างในเครื่องด้วย `pnpm e2e:baseline:linux`               | ภาพที่สร้างใน image ต่างจากเครื่องของ GitHub 22,128 pixel (font) · image เดียวกัน = ได้ภาพเดียวกันทุก byte ([notes](docs/notes/week4-followup.md))              | ให้ CI สร้างภาพเอง (เทียบกับตัวเอง = ไม่ได้ตรวจอะไร) · ใส่ web font ในแอป (bundle ใหญ่ขึ้น)  |

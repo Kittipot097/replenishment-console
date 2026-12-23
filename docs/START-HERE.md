@@ -22,6 +22,7 @@ pnpm dev                 # http://localhost:5173 → พาไปหน้า lo
 | `pnpm test` / `pnpm test:watch`               | Vitest (unit + integration + story)                                                                |
 | `pnpm e2e`                                    | Playwright ใน Google Chrome ที่ติดตั้งอยู่ · build แอปและ Storybook เองก่อนรัน                              |
 | `pnpm e2e:update`                             | เขียนภาพต้นแบบของ visual test ใหม่ (เฉพาะภาพที่ล้ม · ดูคอมเมนต์ใน `e2e/visual.e2e.ts`)                     |
+| `pnpm e2e:baseline:linux`                     | สร้างภาพต้นแบบของ Linux ใน Docker (image เดียวกับ CI) · ต้องมี Docker                                    |
 | `pnpm storybook`                              | component กลางทุกสถานะ ที่ http://localhost:6006                                                      |
 | `pnpm build` · `pnpm size` · `pnpm analyze`   | production build (ไม่มีโค้ด mock) · ขนาด JS ต่อหน้าเทียบเกณฑ์ใน `.size-limit.js` · treemap                |
 | `pnpm build:profile` · `pnpm preview:profile` | build ที่เปิด React Profiler ไว้วัด render (README หัวข้อ Performance)                                    |
@@ -99,12 +100,11 @@ localStorage.setItem('mock.tokenTtlSec', '20') // token หมดอายุเ
 
 งานเหล่านี้ Claude ทำแทนไม่ได้ เพราะเป็นการฝึกของคุณเอง หรือต้องใช้บัญชีของคุณ
 
-| งาน                                                  | ทำไมเป็นของคุณ                                   | ที่                                                                                                         |
-| ---------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| แล็บ debugging (เกณฑ์ผ่านสัปดาห์ 4)                       | เป็นการฝึกหา bug เอง                             | [debugging/README.md](debugging/README.md)                                                                |
-| ตอบคำถามทบทวนสัปดาห์ 1, 3 และ INTERVIEW ออกเสียง        | เป็นการฝึก                                       | [week1-review](notes/week1-review.md) · [week3-review](notes/week3-review.md) · [INTERVIEW](INTERVIEW.md) |
-| ช่อง "⬜ (ของคุณ)" ใน LESSONS                          | เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึก                  | [LESSONS.md](LESSONS.md)                                                                                  |
-| รีวิวแล้ว merge PR ของแต่ละวันเข้า main                    | กติกาของ repo: รีวิวเองก่อน merge · เครื่องนี้ไม่มี `gh` | badge CI บน README แสดงสถานะของ main ซึ่งยังแดงจนกว่าจะ merge (LESSONS 2026-12-23)                            |
-| เปิด preview deploy (Netlify)                         | ต้องสร้างบัญชีและ token ของคุณเอง                   | README หัวข้อ CI/CD                                                                                         |
-| รัน workflow "visual baseline (linux)" แล้ว commit ภาพ | ต้องกด Run workflow บน GitHub (ต้อง login)       | README หัวข้อ CI/CD                                                                                         |
-| อนุมัติ pnpm skills / build script หรือไม่                | เป็นการตัดสินใจเรื่องความปลอดภัยของ repo             | ข้อ 4                                                                                                      |
+| งาน                                           | ทำไมเป็นของคุณ                                   | ที่                                                                                                         |
+| --------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| แล็บ debugging (เกณฑ์ผ่านสัปดาห์ 4)                | เป็นการฝึกหา bug เอง                             | [debugging/README.md](debugging/README.md)                                                                |
+| ตอบคำถามทบทวนสัปดาห์ 1, 3 และ INTERVIEW ออกเสียง | เป็นการฝึก                                       | [week1-review](notes/week1-review.md) · [week3-review](notes/week3-review.md) · [INTERVIEW](INTERVIEW.md) |
+| ช่อง "⬜ (ของคุณ)" ใน LESSONS                   | เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึก                  | [LESSONS.md](LESSONS.md)                                                                                  |
+| รีวิวแล้ว merge PR ของแต่ละวันเข้า main             | กติกาของ repo: รีวิวเองก่อน merge · เครื่องนี้ไม่มี `gh` | badge CI บน README แสดงสถานะของ main ซึ่งยังแดงจนกว่าจะ merge (LESSONS 2026-12-23)                            |
+| เปิด preview deploy (Netlify)                  | ต้องสร้างบัญชีและ token ของคุณเอง                   | README หัวข้อ CI/CD                                                                                         |
+| อนุมัติ pnpm skills / build script หรือไม่         | เป็นการตัดสินใจเรื่องความปลอดภัยของ repo             | ข้อ 4                                                                                                      |

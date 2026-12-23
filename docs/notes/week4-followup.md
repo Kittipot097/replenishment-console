@@ -21,6 +21,7 @@
 | step ยังล้มตาม `pnpm test` หลังต่อท่อเข้า `tee`                     | ✅    | run เดียวกัน: step `pnpm test … \| tee unit.log` = failure                                                               |
 | e2e ค้าง → หลักฐานแยกได้ว่า MSW เริ่มแล้วหรือยัง                       | ✅    | ข้อ 3.4 (ทดลองทั้งสองแบบ)                                                                                                 |
 | รู้สาเหตุของทั้งสองเรื่อง                                            | ❌    | ทำซ้ำไม่ได้ (ข้อ 3.1, 3.5)                                                                                                 |
+| visual test บน CI รันจริง (ไม่ skipped) และผ่าน                   | ✅    | [run 51236974796](https://github.com/Kittipot097/replenishment-console/actions/runs/51236974796) "17 passed" (ข้อ 8)    |
 
 ตรวจก่อน commit: `pnpm check` · `pnpm e2e` (ตัวเลขอยู่ข้อ 7)
 
@@ -175,3 +176,38 @@ test ชั่วคราวที่ตั้งใจให้ล้ม 2 แ
 | dashboard  | 337.74 kB | 339 kB |
 
 ตรวจก่อน commit: `pnpm check` ผ่าน (lint, format, typecheck, 458 test, build, size) · `pnpm e2e` 17 passed
+
+## 8. ภาพต้นแบบของ visual test บน Linux (A1 · 2026-12-23)
+
+ค้างจากวัน 5: CI ข้าม visual test (ไม่มีภาพของ Linux) · เดิมต้องให้เจ้าของ repo กด workflow บน GitHub
+
+> **ผล:** CI รัน visual test จริงแล้ว ([run 51236974796](https://github.com/Kittipot097/replenishment-console/actions/runs/51236974796): "17 passed" · ก่อนหน้า "1 skipped · 16 passed") · แต่ไม่ได้ผ่านในรอบแรก (ข้อ 8.2)
+
+### 8.1 สร้างภาพใน Docker
+
+image `mcr.microsoft.com/playwright:v1.66.1-noble` (linux/amd64 · ตรงกับเวอร์ชันของ `@playwright/test`) · คำสั่งเดียวกับ workflow: `CI=1 VISUAL_BASELINE=1 playwright test e2e/visual.e2e.ts --update-snapshots=all` · ติดตั้ง dependency ใหม่ใน container (`node_modules` ของ macOS ใช้ใน Linux ไม่ได้: rolldown, oxlint เป็น binary ของแต่ละระบบ)
+
+เปิดดูภาพเทียบกับของ macOS: ตัวเลข การ์ด กราฟแท่ง เส้นกราฟตรงกัน · ต่างที่ font (ไทยเป็น Loma · ตัวหนาบางจุดไม่หนา เพราะ font ที่มีไม่มีน้ำหนักนั้น) และป้ายวันที่บนแกน x (ตัวอักษรกว้างต่างกัน Recharts จึงเลือกป้ายต่างกัน) · รันเทียบกับภาพนี้ใน container 3 รอบ ผ่านทุกรอบ
+
+### 8.2 รอบแรกบน GitHub ล้ม: font ของเครื่อง GitHub ไม่เหมือนใน image
+
+[run 51235680189](https://github.com/Kittipot097/replenishment-console/actions/runs/51235680189): **22,128 pixel ต่างกัน** (2% ของภาพ) · job `e2e` เดิมรันบน `ubuntu-latest` + `playwright install --with-deps` ซึ่งได้ชุด font ต่างจาก image
+
+ใน image: แอปใช้ `system-ui` → ไม่มี → `sans-serif` = WenQuanYi Zen Hei · ภาษาไทย = Loma (`fc-match`) · บนเครื่องของ GitHub เลือก font ตัวไหน **ไม่ได้ตรวจ** (ต้องรันคำสั่งในเครื่องนั้น) · รู้จากผลเท่านั้นว่าภาพต่างกัน
+
+| ทาง                                    | ผล                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| **job `e2e` รันใน image เดียวกัน (เลือก)** | ภาพที่สร้างในเครื่องใช้กับ CI ได้ · ใครมี Docker ก็สร้างได้ ไม่ต้อง login GitHub |
+| ใส่ web font ในแอป                      | ไม่ขึ้นกับเครื่อง แต่ bundle ใหญ่ขึ้น (entry เหลือที่ว่างจากเกณฑ์ 0.88 kB)        |
+| ให้เจ้าของ repo กด workflow บน GitHub    | ได้ภาพที่ตรงกับเครื่อง GitHub แต่ภาพนั้นสร้างในเครื่องไม่ได้ และต้องใช้บัญชี         |
+
+### 8.3 หลังเปลี่ยน
+
+- `ci.yml` job `e2e` และ `visual-baseline.yml`: `container: mcr.microsoft.com/playwright:v1.66.1-noble` (`--ipc=host`) · ไม่ต้อง `playwright install` แล้ว
+- เวลาของ job `e2e`: 77 → 87 วินาที (ติดตั้ง chromium 19 วินาที → ดึงและเปิด container 22 วินาที · `pnpm e2e` 46 → 44 วินาที)
+- `pnpm e2e:baseline:linux`: สร้างภาพในเครื่อง · `-v /work/node_modules` กัน `node_modules` ของ macOS (ตรวจแล้ว: ไฟล์ใน `node_modules` ของเครื่องไม่ถูกแก้ · Vite ในเครื่องยังใช้ได้) · **ภาพที่ได้ตรงกับที่ commit ทุก byte** (md5 เดียวกัน)
+- ต้องเปลี่ยน tag ของ image พร้อมกัน 3 ที่เมื่ออัปเดต Playwright: `ci.yml`, `visual-baseline.yml`, script ใน `package.json` (README หัวข้อ CI/CD)
+
+### 8.4 สิ่งที่ควรจำ
+
+ภาพต้นแบบที่ "ดูถูกต้อง" ยังไม่พอ ต้องสร้างในเครื่องแบบเดียวกับที่ใช้เทียบ · รอบนี้รู้ล่วงหน้าว่า font อาจต่าง จึง push เพื่อดูผลบน GitHub ก่อนแก้เอกสาร และไม่รายงานว่าเสร็จจนกว่า CI จะบอกว่า "17 passed"
