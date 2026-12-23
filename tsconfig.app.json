@@ -17,6 +17,8 @@
     "jsx": "react-jsx",
 
     /* Linting */
+    // TS 7 เปิด strict เป็นค่าเริ่มต้นอยู่แล้ว · เขียนไว้ให้ตรงกับ PLAN สัปดาห์ 0 และไม่ขึ้นกับค่าเริ่มต้นของรุ่นถัดไป
+    "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,

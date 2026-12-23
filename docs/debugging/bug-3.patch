@@ -1,0 +1,22 @@
+diff --git a/src/mocks/db.ts b/src/mocks/db.ts
+index 690d99a..53fd108 100644
+--- a/src/mocks/db.ts
++++ b/src/mocks/db.ts
+@@ -135,6 +135,8 @@ function buildDb(): Db {
+       { weight: 5, value: 'REJECTED' },
+     ])
+     const edited = faker.datatype.boolean({ probability: 0.15 })
++    // API v2: สาขาที่เปิดใหม่ยังไม่ได้นับสต๊อกรอบแรก → ส่ง onHand เป็น null (ระบบคลังยังไม่มีตัวเลข)
++    const notCounted = param.locationId.endsWith('7')
+     n += 1
+     // สัปดาห์ 4 วัน 3 (contract test เจอ): ข้อมูลตั้งต้นต้องผ่านกฎเดียวกับที่ PATCH บังคับ ไม่อย่างนั้นผู้ใช้แก้ช่องอื่นแล้วโดนปฏิเสธเพราะค่าที่ตัวเองไม่ได้กรอก
+     //   - finalQty ติดลบไม่ได้ (เดิม: แนะนำน้อย + สุ่มได้ −2 ลัง → ติดลบ 496 ใบ)
+@@ -153,7 +155,7 @@ function buildDb(): Db {
+       productName: product.name,
+       category: product.category,
+       locationId: param.locationId,
+-      onHand,
++      onHand: (notCounted ? null : onHand) as number,
+       onOrder,
+       forecastDaily,
+       suggestedQty,

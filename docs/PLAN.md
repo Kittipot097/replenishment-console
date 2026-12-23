@@ -8,12 +8,12 @@
 
 ## สัปดาห์ 0: ตั้งโปรเจกต์ (1–2 วัน)
 
-- [ ] สร้างโปรเจกต์ Vite + React + TS และเปิด `strict: true` ใน tsconfig
-- [ ] ติดตั้ง ESLint + Prettier + Vitest แล้วตั้ง script `lint`, `typecheck`, `test`
-- [ ] ติดตั้ง MSW และเขียนตัวสร้างข้อมูลตาม [DOMAIN.md](DOMAIN.md): สินค้า 5,000 SKU, สาขา 50 แห่ง, proposal 20,000 รายการ
+- [x] สร้างโปรเจกต์ Vite + React + TS และเปิด `strict: true` ใน tsconfig
+- [x] ติดตั้ง ESLint + Prettier + Vitest แล้วตั้ง script `lint`, `typecheck`, `test` (ใช้ **oxlint** แทน ESLint ตาม template ของ Vite ตอนนี้ · README หัวข้อ Decisions)
+- [x] ติดตั้ง MSW และเขียนตัวสร้างข้อมูลตาม [DOMAIN.md](DOMAIN.md): สินค้า 5,000 SKU, สาขา 50 แห่ง, proposal 20,000 รายการ
   - ใช้ seed ตายตัว เช่น `@faker-js/faker` + `faker.seed(42)` ข้อมูลจะออกมาเหมือนเดิมทุกครั้ง ทำให้เทสต์และการวัดผลเทียบกันได้
-- [ ] เขียน handler ตาม [API.md](API.md) โดยมีโหมด **ช้าแบบสุ่ม (200–1500ms)** และ **error แบบสุ่ม** ปรับค่าได้ผ่าน `localStorage` หรือ query string
-- [ ] ตั้ง GitHub Actions ที่รัน lint, typecheck และ test
+- [x] เขียน handler ตาม [API.md](API.md) โดยมีโหมด **ช้าแบบสุ่ม (200–1500ms)** และ **error แบบสุ่ม** ปรับค่าได้ผ่าน `localStorage` หรือ query string
+- [x] ตั้ง GitHub Actions ที่รัน lint, typecheck และ test
 
 ✅ **ผ่านเมื่อ:** รัน `pnpm dev` แล้วเรียก `/api/proposals?page=1` ได้ข้อมูลกลับมา และ CI เขียว
 

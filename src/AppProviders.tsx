@@ -1,13 +1,8 @@
-import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
+import { CssBaseline, ThemeProvider } from '@mui/material'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import type { ReactNode } from 'react'
-
-const theme = createTheme({
-  typography: {
-    fontFamily: ['system-ui', '-apple-system', '"Segoe UI"', '"Noto Sans Thai"', 'sans-serif'].join(','),
-  },
-})
+import { theme } from './theme'
 
 /**
  * รับ queryClient จากข้างนอก ไม่สร้างเองข้างใน

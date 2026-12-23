@@ -1,22 +1,28 @@
-import { Button, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Button, Paper, Stack, Typography } from '@mui/material'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { login } from '../../api/auth'
-import { setAccessToken } from '../../api/client'
+import { setSession, useSessionEnded } from './session'
 import { ErrorState } from '../../components/ErrorState'
-import type { Role, User } from '../../domain/types'
+import type { Role } from '../../domain/types'
 
 const ROLES: Role[] = ['viewer', 'planner', 'approver']
 
-/** ชั่วคราวสำหรับสัปดาห์ 1 · สัปดาห์ 3 วัน 4 จะเปลี่ยนเป็นหน้า login + route guard จริง */
-export function LoginPanel({ onLogin }: { onLogin: (user: User) => void }) {
+/**
+ * เนื้อหาของหน้า /login (routes/login.tsx) · สัปดาห์ 1–3 วัน 3 แต่ละ route render ตัวนี้แทนหน้าเองเมื่อยังไม่ login
+ * login สำเร็จแล้วไม่ต้อง navigate: route guard พาไปหน้าที่ตั้งใจเปิดเอง (ดู login.tsx)
+ */
+export function LoginPanel() {
   const queryClient = useQueryClient()
+  const ended = useSessionEnded()
   const mutation = useMutation({
     mutationFn: login,
-    onSuccess: ({ accessToken, user }) => {
-      setAccessToken(accessToken)
+    onSuccess: ({ accessToken, refreshToken, user }) => {
       // cache เป็นของผู้ใช้คนก่อน ห้ามแสดงให้คนใหม่เห็น จึงล้างทิ้งทั้งหมด
+      // ล้างก่อน setSession เพราะ setSession ทำให้หน้าเปลี่ยนทันที และต้องไม่มีจังหวะไหนที่หน้าใหม่อ่าน cache เก่า
       queryClient.removeQueries()
-      onLogin(user)
+      // แอปจริง: บทบาทและสิทธิ์มาจากเซิร์ฟเวอร์ (response ของ login หรือ /api/me) ไม่ถอดจาก token เอง
+      // token เป็นของที่ส่งกลับไปให้เซิร์ฟเวอร์ตรวจ ฝั่งเราไม่ควรต้องรู้ว่าข้างในหน้าตาอย่างไร
+      setSession({ user, accessToken, refreshToken })
     },
   })
 
@@ -25,6 +31,12 @@ export function LoginPanel({ onLogin }: { onLogin: (user: User) => void }) {
       <Typography variant="h6" component="h1" gutterBottom>
         เข้าสู่ระบบ (mock)
       </Typography>
+      {/* role="alert" อยู่แล้วใน Alert ของ MUI: screen reader อ่านทันทีที่ถูกพามาหน้านี้ ไม่ต้องหาเองว่าทำไมหน้าเปลี่ยน */}
+      {ended === 'expired' && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง · จะกลับไปหน้าเดิมหลังเข้าสู่ระบบ
+        </Alert>
+      )}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         เลือกบทบาท ระบบ mock ใช้ชื่อบทบาทเป็นชื่อผู้ใช้
       </Typography>

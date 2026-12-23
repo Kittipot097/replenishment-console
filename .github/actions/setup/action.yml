@@ -1,0 +1,15 @@
+# ขั้นตอนที่ทุก job ทำเหมือนกัน (สัปดาห์ 4 วัน 5) · ต้อง checkout ก่อนเรียก (action นี้อยู่ใน repo)
+name: setup
+description: pnpm + Node 22 + ติดตั้ง dependency (cache ของ pnpm store)
+runs:
+  using: composite
+  steps:
+    # pnpm/action-setup อ่านเวอร์ชันจาก packageManager ใน package.json
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+    # strictDepBuilds: false ใน pnpm-workspace.yaml · ไม่อย่างนั้น pnpm 12 ล้มเพราะ build script ของ esbuild ที่ยังไม่ได้อนุมัติ
+    - run: pnpm install --frozen-lockfile
+      shell: bash

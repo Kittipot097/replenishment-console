@@ -3,7 +3,7 @@
 // useQuery(...), queryClient.prefetchQuery(...), queryClient.getQueryData(...) โดย type ตามไปด้วยอัตโนมัติ
 
 import { queryOptions } from '@tanstack/react-query'
-import type { OrderProposal, Paginated } from '../domain/types'
+import type { ForecastPoint, OrderProposal, Paginated, Product, ReplenishmentParameter } from '../domain/types'
 import { apiFetch } from './client'
 import { proposalKeys, type ProposalFilters } from './queryKeys'
 
@@ -26,3 +26,42 @@ export const proposalListQuery = (filters: ProposalFilters) =>
     // queryFn ได้ { queryKey, signal } · ส่ง signal ต่อ เพื่อให้ request ที่ไม่มีใครใช้แล้วถูกยกเลิกได้
     queryFn: ({ signal }) => fetchProposals(filters, signal),
   })
+
+// ---------- รายละเอียด (สัปดาห์ 2 วัน 5: drawer) ----------
+
+/** proposal + สิ่งที่ list ไม่ส่งมา (เพื่อให้ list เบา): สินค้า, parameter ของคู่นี้, ประวัติ 30 วัน */
+export interface ProposalDetail extends OrderProposal {
+  product?: Product
+  parameter: ReplenishmentParameter | null
+  history: ForecastPoint[]
+}
+
+export const proposalDetailQuery = (id: string) =>
+  queryOptions({
+    queryKey: proposalKeys.detail(id),
+    queryFn: ({ signal }) => apiFetch<ProposalDetail>(`/api/proposals/${encodeURIComponent(id)}`, { signal }),
+  })
+
+// ---------- คำสั่งเปลี่ยนสถานะ (สัปดาห์ 1 วัน 5) ----------
+
+export type Decision = { id: string; action: 'approve' } | { id: string; action: 'reject'; reason: string }
+
+/** อนุมัติ / ปฏิเสธ · เซิร์ฟเวอร์ตอบ proposal ฉบับล่าสุดกลับมา (status และ version ใหม่) */
+export function decideProposal(d: Decision) {
+  return apiFetch<OrderProposal>(`/api/proposals/${encodeURIComponent(d.id)}/${d.action}`, {
+    method: 'POST',
+    body: d.action === 'reject' ? { reason: d.reason } : undefined,
+  })
+}
+
+// ---------- อนุมัติหลายรายการ (สัปดาห์ 2 วัน 2) ----------
+
+export interface BulkApproveResult {
+  succeeded: string[]
+  /** HTTP 200 แม้บางรายการล้ม · ต้องอ่าน failed ทุกครั้ง ไม่ใช่ดูแค่ว่า request สำเร็จหรือไม่ */
+  failed: { id: string; error: { code: string; message: string } }[]
+}
+
+export function bulkApprove(ids: string[]) {
+  return apiFetch<BulkApproveResult>('/api/proposals/bulk-approve', { method: 'POST', body: { ids } })
+}

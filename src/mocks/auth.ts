@@ -13,11 +13,11 @@ export const USERS: Record<Role, User> = {
 export const isRole = (v: unknown): v is Role => v === 'viewer' || v === 'planner' || v === 'approver'
 
 export function issueTokens(role: Role, now = Date.now()) {
-  const { tokenTtlSec } = getMockConfig()
+  const { tokenTtlSec, refreshTtlSec } = getMockConfig()
   return {
     accessToken: `mock.${role}.${now + tokenTtlSec * 1000}`,
-    // refresh token อายุยาว 1 วัน
-    refreshToken: `refresh.${role}.${now + 86_400_000}`,
+    // refresh token อายุยาวกว่า (ค่าเริ่มต้น 1 วัน · mock.refreshTtlSec) · ไม่ได้ทำให้ใบเก่าใช้ไม่ได้เมื่อออกใบใหม่ (ดู notes วัน 5)
+    refreshToken: `refresh.${role}.${now + refreshTtlSec * 1000}`,
     expiresIn: tokenTtlSec,
   }
 }

@@ -1,9 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import { server } from '../mocks/node'
-import { ApiError, apiFetch, setAccessToken } from './client'
+import { ApiError, apiFetch, NetworkError, parseRetryAfter, setTokens } from './client'
 
-afterEach(() => setAccessToken(null))
+afterEach(() => setTokens(null))
 
 describe('apiFetch', () => {
   it('ไม่มี token → ApiError ที่มี status, code และ requestId', async () => {
@@ -35,5 +35,36 @@ describe('apiFetch', () => {
     const promise = apiFetch('/api/me', { signal: controller.signal })
     controller.abort()
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('ส่งไม่ถึงเซิร์ฟเวอร์ → NetworkError (แยกจาก TypeError ของบั๊กในโค้ด) และเก็บ error เดิมไว้ใน cause', async () => {
+    server.use(http.get('*/api/me', () => HttpResponse.error()))
+    const error = await apiFetch('/api/me').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(NetworkError)
+    expect((error as NetworkError).cause).toBeInstanceOf(TypeError)
+  })
+
+  it('อ่าน Retry-After จาก header ไว้ใน ApiError', async () => {
+    server.use(
+      http.get('*/api/me', () =>
+        HttpResponse.json(
+          { error: { code: 'RATE_LIMITED', message: 'ช้าลงหน่อย', requestId: 'req_rl' } },
+          { status: 429, headers: { 'Retry-After': '3' } },
+        ),
+      ),
+    )
+    const error = await apiFetch('/api/me').catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 429, retryAfterMs: 3000 })
+  })
+})
+
+describe('parseRetryAfter', () => {
+  it('รับได้ทั้งจำนวนวินาทีและวันเวลา', () => {
+    const now = Date.parse('2026-12-15T10:00:00Z')
+    expect(parseRetryAfter('2', now)).toBe(2000)
+    expect(parseRetryAfter('Tue, 15 Dec 2026 10:00:05 GMT', now)).toBe(5000)
+    expect(parseRetryAfter('Tue, 15 Dec 2026 09:00:00 GMT', now)).toBe(0) // อดีต → ไม่ต้องรอ
+    expect(parseRetryAfter(null, now)).toBeNull()
+    expect(parseRetryAfter('ไม่ใช่ตัวเลข', now)).toBeNull()
   })
 })

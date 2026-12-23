@@ -1,0 +1,33 @@
+# สร้างภาพต้นแบบของ visual test บน Linux (สัปดาห์ 4 วัน 5) · กดรันเองจากแท็บ Actions (Run workflow)
+#
+# ภาพแยกตามระบบ (font, การลบรอยหยัก) · ในเครื่อง dev (macOS) สร้างด้วย pnpm e2e:update · ของ Linux ต้องสร้างใน image เดียวกับ CI
+# สร้างในเครื่องด้วย docker ได้เหมือนกัน (คำสั่งอยู่ใน README หัวข้อ CI/CD) · workflow นี้สำหรับคนที่ไม่มี docker
+# ผล: artifact "visual-baseline-linux" → ดาวน์โหลด → เปิดดูภาพ → วางที่ e2e/__screenshots__/visual.e2e.ts/ → commit
+# ไม่ commit ให้เอง: ภาพต้นแบบคือ "สิ่งที่ถูกต้อง" ต้องมีคนดูก่อนรับ
+
+name: visual baseline (linux)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    # image เดียวกับ job e2e ใน ci.yml (font เดียวกัน) · ไม่อย่างนั้นภาพที่ได้ใช้เทียบใน CI ไม่ได้
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright test e2e/visual.e2e.ts --update-snapshots=all
+        env:
+          VISUAL_BASELINE: '1' # ให้ visual test ทำงานแม้ยังไม่มีภาพของ linux (ดู e2e/visual.e2e.ts)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visual-baseline-linux
+          path: e2e/__screenshots__/**/*-linux.png
+          retention-days: 14

@@ -1,4 +1,10 @@
 dist
+dist-profiling
 node_modules
 pnpm-lock.yaml
 public/mockServiceWorker.js
+src/routeTree.gen.ts
+dist-e2e
+test-results
+playwright-report
+storybook-static

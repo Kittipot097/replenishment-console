@@ -1,9 +1,12 @@
-import { http } from 'msw'
+import { delay, http } from 'msw'
 import { canTransition, PROPOSAL_TRANSITIONS, requiresReason, type ProposalAction } from '../../domain/replenishment'
 import type { OrderProposal, User } from '../../domain/types'
+import { getMockConfig } from '../config'
 import { forecastHistory, getDb, paramKey } from '../db'
 import { apiError, multi, ok, parseListQuery, readJson, route, sortAndPaginate } from '../http'
 
+// ฝั่งแอปเปิดให้กดเรียงเฉพาะ SORT_FIELDS ใน src/features/proposals/search.ts (ไม่รวม status)
+// ถ้าตัดคอลัมน์ออกจากที่นี่ test "สัญญา" ใน ProposalsPage.table.test.tsx จะล้ม
 const SORTABLE = ['createdAt', 'sku', 'locationId', 'onHand', 'suggestedQty', 'finalQty', 'status'] as const
 
 type IdParams = { id: string }
@@ -43,8 +46,12 @@ function transitionHandler(action: 'submit' | 'approve' | 'reject') {
 export const proposalHandlers = [
   http.get(
     '/api/proposals',
-    route({ permission: 'proposal:read' }, ({ url }) => {
+    route({ permission: 'proposal:read' }, async ({ url }) => {
       const q = parseListQuery(url, 'createdAt:desc')
+      if (getMockConfig().searchRace && q.search) {
+        // 1 ตัวอักษร = 1.6s, 2 = 1.3s, ... 5 ตัวขึ้นไป = 0.4s
+        await delay(Math.max(400, 1900 - q.search.length * 300))
+      }
       const statuses = multi(url, 'status')
       const locations = multi(url, 'locationId')
       const categories = multi(url, 'category')

@@ -35,6 +35,8 @@ export function QueryLab({ query, staleTime, onStaleTimeChange }: Props) {
         />
         <Chip size="small" label={query.isStale ? 'stale' : 'fresh'} color={query.isStale ? 'warning' : 'success'} />
         <Chip size="small" label={`failureCount: ${query.failureCount}`} />
+        {/* true = กำลังแสดงข้อมูลของ key ก่อนหน้า (keepPreviousData) ระหว่างรอ key ใหม่ */}
+        {query.isPlaceholderData && <Chip size="small" color="info" label="placeholder" />}
         <Typography variant="caption">ได้ข้อมูลล่าสุดเมื่อ {time(query.dataUpdatedAt)}</Typography>
         <Stack direction="row" spacing={1} sx={{ ml: 'auto', alignItems: 'center' }}>
           <Typography variant="caption">staleTime</Typography>

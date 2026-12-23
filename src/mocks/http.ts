@@ -40,6 +40,29 @@ function randomFailure() {
   return apiError(500, 'INTERNAL', 'เกิดข้อผิดพลาดในระบบ (จำลอง)')
 }
 
+function forcedFailure() {
+  const { forceError } = getMockConfig()
+  switch (forceError) {
+    case null:
+      return null
+    case 'network':
+      // ปิด connection โดยไม่ตอบอะไร → fetch ฝั่งแอป throw TypeError
+      return HttpResponse.error()
+    case '400':
+      return apiError(400, 'VALIDATION_FAILED', 'ข้อมูลที่ส่งมาไม่ถูกต้อง (จำลอง)')
+    case '403':
+      return apiError(403, 'FORBIDDEN', 'ไม่มีสิทธิ์ (จำลอง)')
+    case '404':
+      return apiError(404, 'NOT_FOUND', 'ไม่พบข้อมูล (จำลอง)')
+    case '429':
+      return apiError(429, 'RATE_LIMITED', 'เรียกถี่เกินไป กรุณารอสักครู่', { headers: { 'Retry-After': '2' } })
+    case '500':
+      return apiError(500, 'INTERNAL', 'เกิดข้อผิดพลาดในระบบ (จำลอง)')
+    case '503':
+      return apiError(503, 'UNAVAILABLE', 'ระบบไม่พร้อมให้บริการชั่วคราว')
+  }
+}
+
 export interface ApiContext<P> {
   request: Request
   params: P
@@ -57,13 +80,15 @@ type Resolver<P> = (ctx: ApiContext<P>) => Response | Promise<Response>
 
 /**
  * ห่อ resolver ด้วยลำดับเดียวกับ API จริง:
- * latency → error สุ่ม → 401 (token) → 403 (สิทธิ์) → business logic
+ * latency → error ที่บังคับ (mock.forceError) → error สุ่ม → 401 (token) → 403 (สิทธิ์) → business logic
  */
 export function route<P extends PathParams = PathParams>(options: RouteOptions, resolver: Resolver<P>) {
   // MSW ส่ง params มาเป็น PathParams ทั่วไป เราบอก type ของ path นี้เองด้วย P
   return async ({ request, params: rawParams }: { request: Request; params: PathParams }) => {
     const params = rawParams as P
     await simulateLatency()
+    const forced = options.auth === false ? null : forcedFailure()
+    if (forced) return forced
     const failure = randomFailure()
     if (failure) return failure
 

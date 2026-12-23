@@ -32,3 +32,43 @@ export const proposalKeys = {
   details: () => [...proposalKeys.all, 'detail'] as const,
   detail: (id: string) => [...proposalKeys.details(), id] as const,
 }
+
+/**
+ * mutation key ของคำสั่งที่เปลี่ยน proposal (แยกจาก query key: อยู่คนละ cache กัน ชื่อซ้ำกันได้)
+ * ทุกคำสั่งอยู่ใต้ prefix เดียวกัน → isMutating({ mutationKey: proposalMutationKeys.all }) นับได้ทุกชนิดพร้อมกัน
+ * ใช้ตัดสินว่า "คำสั่งสุดท้ายเสร็จแล้วหรือยัง" ก่อนโหลด list ใหม่ (ดู invalidateAfterLastWrite)
+ */
+export const proposalMutationKeys = {
+  all: [...proposalKeys.all, 'write'] as const,
+  decide: () => [...proposalMutationKeys.all, 'decide'] as const,
+  bulkApprove: () => [...proposalMutationKeys.all, 'bulk-approve'] as const,
+}
+
+/**
+ * exception (สัปดาห์ 2 วัน 3) · หน้า "All exceptions" โหลดทั้ง 50,000 แถวครั้งเดียวแล้วกรอง/เรียงฝั่ง client
+ * ตัวกรองจึง "ไม่อยู่ใน key": เปลี่ยนตัวกรองแล้วต้องไม่ยิง request ใหม่ (ต่างจาก proposalKeys.list ที่ตัวกรองคือส่วนหนึ่งของ key)
+ */
+export const exceptionKeys = {
+  all: ['exceptions'] as const,
+  everything: () => [...exceptionKeys.all, 'everything'] as const,
+}
+
+/** parameter (สัปดาห์ 2 วัน 4) · หนึ่งรายการต่อคู่ SKU × สาขา */
+export const parameterKeys = {
+  all: ['parameters'] as const,
+  lists: () => [...parameterKeys.all, 'list'] as const,
+  list: (filters: { missing: boolean; pageSize: number }) => [...parameterKeys.lists(), filters] as const,
+  details: () => [...parameterKeys.all, 'detail'] as const,
+  detail: (sku: string, locationId: string) => [...parameterKeys.details(), sku, locationId] as const,
+}
+
+/**
+ * dashboard (สัปดาห์ 3 วัน 3)
+ * forecast ขอ "รายวัน" เสมอ แล้วรวมเป็นรายสัปดาห์ในเครื่อง (features/dashboard/chartData.ts)
+ * → granularity ไม่อยู่ใน key: สลับรายวัน/รายสัปดาห์แล้วไม่ยิง request ใหม่
+ */
+export const dashboardKeys = {
+  all: ['dashboard'] as const,
+  summary: () => [...dashboardKeys.all, 'summary'] as const,
+  forecast: (sku: string, locationId: string) => [...dashboardKeys.all, 'forecast', { sku, locationId }] as const,
+}
