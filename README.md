@@ -196,14 +196,14 @@ node docs/notes/scripts/profiler-charts.mjs                            # วา�
 
 [.github/workflows/ci.yml](.github/workflows/ci.yml) รันทุกครั้งที่ push (ทุก branch) และทุก PR · แยก job ให้รู้ทันทีว่าล้มที่ด่านไหน · ด่านแพงรอด่านถูกผ่านก่อน
 
-| job                  | ตรวจอะไร                                                                          | รอ              |
-| -------------------- | --------------------------------------------------------------------------------- | --------------- |
-| `lint`               | oxlint (warning ก็ล้ม) + Prettier                                                   | –               |
-| `typecheck`          | `tsc -b` (แอป, Vite config, E2E)                                                  | –               |
-| `unit`               | Vitest ทั้งหมด (test ที่ล้มขึ้นเป็น annotation ใน PR)                                     | lint, typecheck |
-| `build + size-limit` | production build + ขนาด JS ของแต่ละหน้าไม่เกินเกณฑ์ใน [.size-limit.js](.size-limit.js) | lint, typecheck |
-| `e2e`                | Playwright: flow หลัก, axe ทุกหน้าและทุก story, ภาพ dashboard                         | unit            |
-| `preview` (PR)       | deploy แอป (mock API) + Storybook ไป Netlify แล้วใส่ลิงก์ในความเห็นของ PR              | unit            |
+| job                  | ตรวจอะไร                                                                                         | รอ              |
+| -------------------- | ------------------------------------------------------------------------------------------------ | --------------- |
+| `lint`               | oxlint (warning ก็ล้ม) + Prettier                                                                  | –               |
+| `typecheck`          | `tsc -b` (แอป, Vite config, E2E)                                                                 | –               |
+| `unit`               | Vitest ทั้งหมด (test ที่ล้มขึ้นเป็น annotation ใน PR · ล้มแบบอื่น เช่น worker ตาย: ท้าย log ขึ้นเป็น annotation) | lint, typecheck |
+| `build + size-limit` | production build + ขนาด JS ของแต่ละหน้าไม่เกินเกณฑ์ใน [.size-limit.js](.size-limit.js)                | lint, typecheck |
+| `e2e`                | Playwright: flow หลัก, axe ทุกหน้าและทุก story, ภาพ dashboard                                        | unit            |
+| `preview` (PR)       | deploy แอป (mock API) + Storybook ไป Netlify แล้วใส่ลิงก์ในความเห็นของ PR                             | unit            |
 
 **เปิด preview (เจ้าของ repo ทำครั้งเดียว):** สร้างเว็บเปล่าบน Netlify → เอา Site ID (Site configuration) และ Personal access token (User settings → Applications) ไปใส่ใน GitHub: Settings → Secrets and variables → Actions → `NETLIFY_SITE_ID`, `NETLIFY_AUTH_TOKEN` · ยังไม่ใส่ = job นี้ข้ามพร้อมบอกเหตุผล CI ยังเขียว
 
@@ -238,3 +238,4 @@ node docs/notes/scripts/profiler-charts.mjs                            # วา�
 | 2026-12-21 | Design system     | **component กลางชิ้นเล็ก + `DataTable` สำหรับตารางอ่านอย่างเดียว** · tone แทนชื่อสี                           | ตารางใหญ่มีพฤติกรรมเฉพาะ รวมเป็นตัวเดียวได้ props หลายสิบตัว ([notes](docs/notes/week4-day4.md))                                                             | `DataTable` ตัวเดียวทุกตาราง                                                         |
 | 2026-12-21 | CI/CD             | **รันทุก push ทุก branch · แยก job · preview บน Netlify**                                              | CI เดิมรันแค่ PR/main → install พังตั้งแต่วัน 4 โดยไม่มีใครรู้ ([notes](docs/notes/week4-day5.md))                                                              | รันเฉพาะ PR · job เดียว                                                             |
 | 2026-12-21 | GIF เดโม          | **อัดด้วย Playwright จากสคริปต์** (`pnpm demo:gif`)                                                     | อัดใหม่ได้ภาพเดิมทุกครั้งที่หน้าตาเปลี่ยน · สคริปต์ล้มถ้าหาปุ่มไม่เจอ แทนที่จะอัดภาพผิด ([notes](docs/notes/week4-day6.md))                                                | อัดหน้าจอด้วยมือ                                                                      |
+| 2026-12-23 | test ที่ล้มแบบสุ่ม     | **เพิ่มหลักฐานที่เห็นตอนล้ม ไม่เพิ่ม retry/timeout** · unit: ท้าย log เป็น annotation · e2e: `mswStarted`       | ทำซ้ำไม่ได้และไม่รู้สาเหตุ · retry ซ่อนปัญหา · reporter เดิมไม่รายงาน worker ที่ตาย ([notes](docs/notes/week4-followup.md))                                      | `retries` ใน config · ขยาย timeout                                                |

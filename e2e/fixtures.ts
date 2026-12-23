@@ -27,6 +27,12 @@ export const test = base.extend<Options & { consoleGuard: ConsoleGuard }>({
       localStorage.setItem('mock.latency', value)
       localStorage.setItem('mock.errorRate', '0')
     }, latency)
+    // "[MSW] Mocking enabled." = worker.start() ใน main.tsx จบแล้ว (MSW พิมพ์ตอน enable() เสร็จ)
+    // แยกสองอาการของข้อ 4.1 ได้: ไม่เคยขึ้น = แอปไม่ render เพราะรอ worker · ขึ้นแล้วแต่ request ค้าง = worker ส่งต่อแล้วหน้าเว็บไม่ตอบ
+    let mswStarted = false
+    page.on('console', (m) => {
+      if (m.text().includes('Mocking enabled')) mswStarted = true
+    })
     await use(page)
     // หลักฐานสำหรับอาการค้างที่ยังไม่รู้สาเหตุ (notes วัน 2 ข้อ 4.1): request ค้างไม่มีคำตอบ / แอปไม่ขึ้นเลย
     // ทั้งสองแบบผ่าน service worker ของ MSW → ถ้าล้ม แนบสถานะของ worker ไว้ดูครั้งหน้า
@@ -47,7 +53,7 @@ export const test = base.extend<Options & { consoleGuard: ConsoleGuard }>({
         })
         .catch((e: unknown) => ({ error: String(e) }))
       await testInfo.attach('service-worker.json', {
-        body: JSON.stringify(sw, null, 2),
+        body: JSON.stringify({ mswStarted, ...sw }, null, 2),
         contentType: 'application/json',
       })
     }
