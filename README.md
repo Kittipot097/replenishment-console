@@ -33,7 +33,7 @@ pnpm storybook    # component กลางทุกสถานะ
 | ตาราง        | TanStack Table + TanStack Virtual                    |
 | ฟอร์ม         | React Hook Form + Zod                                |
 | UI           | MUI (เลือกแล้ว ดูหัวข้อ Decisions)                        |
-| กราฟ         | Recharts (ลอง ECharts เทียบภายหลัง)                    |
+| กราฟ         | Recharts                                             |
 | Mock API     | MSW (Mock Service Worker)                            |
 | Routing      | TanStack Router (เลือกแล้ว ดูหัวข้อ Decisions)            |
 | Test         | Vitest + Testing Library + MSW, Playwright + axe     |
@@ -63,7 +63,7 @@ pnpm storybook    # component กลางทุกสถานะ
 | 3     | Performance, กราฟ, RBAC                   | ✅ ¹  |
 | 4     | Testing, debugging, design system, CI/CD  | ✅ ²  |
 
-¹ เกณฑ์ "CI ล้มจริงเมื่อ bundle เกินเกณฑ์" ล้มในเครื่องแล้ว 3 ครั้ง · ตั้งแต่สัปดาห์ 4 วัน 5 CI รันทุก branch แล้ว แต่ยังไม่ได้ push ของที่ตั้งใจให้เกินขึ้นไปดูบน GitHub (แบบฝึกข้อ 1 ใน [notes สัปดาห์ 4 วัน 5](docs/notes/week4-day5.md))
+¹ เกณฑ์ "CI ล้มจริงเมื่อ bundle เกินเกณฑ์": ผ่านบน GitHub เมื่อ 2026-12-23 · branch ชั่วคราว import zod ตัวเต็มกลับเข้า entry (172.12 → 181.15 kB · เกณฑ์ 173) → [run 51221269952](https://github.com/Kittipot097/replenishment-console/actions/runs/51221269952) ล้มเฉพาะ job `build + size-limit` ขั้น `pnpm size` job อื่นเขียว · ลบ branch แล้ว ([notes สัปดาห์ 4 วัน 6 ข้อ 8.4](docs/notes/week4-day6.md))
 ² ฝั่ง Claude ทำครบ · เกณฑ์ "อธิบาย bug ทั้ง 3 จุดได้ว่าใช้เครื่องมืออะไรหาเจอ" เป็นของเจ้าของ repo ทำเองใน [แล็บ debugging](docs/debugging/README.md)
 
 ## Architecture
