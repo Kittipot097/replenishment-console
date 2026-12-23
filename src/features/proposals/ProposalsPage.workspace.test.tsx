@@ -150,11 +150,17 @@ describe('density', () => {
     const user = userEvent.setup()
     const { router } = await renderRoute('/proposals')
     const grid = await findTable()
-    const firstCell = () => within(grid).getAllByRole('gridcell')[0]!
-    expect(firstCell()).toHaveClass('MuiTableCell-sizeSmall')
+    // ตรวจ padding ที่ผู้ใช้เห็น ไม่ใช่ชื่อ class ของ MUI: เซลล์ข้อมูลไม่ได้เป็น TableCell แล้ว (สัปดาห์ 4 ติดตามงาน A4)
+    // เซลล์ SKU (ช่องเลือกของ approver ไม่มี padding บนทั้งสองแบบ)
+    const skuCell = () =>
+      within(grid)
+        .getAllByRole('gridcell')
+        .find((c) => c.dataset.col === 'sku')!
+    const cellPadding = () => getComputedStyle(skuCell()).paddingTop
+    expect(cellPadding()).toBe('6px')
 
     await user.click(screen.getByRole('button', { name: 'โปร่ง' }))
-    expect(firstCell()).toHaveClass('MuiTableCell-sizeMedium')
+    expect(cellPadding()).toBe('16px')
     expect(screen.getByRole('button', { name: 'โปร่ง' })).toHaveAttribute('aria-pressed', 'true')
     expect(JSON.parse(localStorage.getItem(TABLE_PREFS_KEY)!)).toMatchObject({ state: { density: 'comfortable' } })
 

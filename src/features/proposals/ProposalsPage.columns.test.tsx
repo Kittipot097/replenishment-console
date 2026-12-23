@@ -57,6 +57,12 @@ describe('ปักหมุด SKU', () => {
     const sku = getComputedStyle(header('SKU'))
     expect(sku.position).toBe('sticky')
     expect(sku.left).toBe('0px')
+    // หัวตารางทุกช่อง sticky อยู่แล้ว (stickyHeader ของ MUI) → ตรวจแค่หัวไม่พิสูจน์ว่าปักหมุด · ต้องดูเซลล์ข้อมูลด้วย
+    // (สัปดาห์ 4 ติดตามงาน A4: ลบ position: sticky ของคอลัมน์ที่ปักหมุดออก แล้ว test เดิมยังผ่าน)
+    const firstSkuCell = getComputedStyle(document.querySelector('tbody td[data-col="sku"]')!)
+    expect(firstSkuCell.position).toBe('sticky')
+    expect(firstSkuCell.left).toBe('0px')
+    expect(getComputedStyle(document.querySelector('tbody td[data-col="id"]')!).position).not.toBe('sticky')
   })
 
   it('approver: ช่องเลือก 48px อยู่ก่อน → SKU เริ่มที่ 48px', async () => {
