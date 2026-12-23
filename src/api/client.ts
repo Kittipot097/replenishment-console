@@ -126,6 +126,15 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     res = await send(path, options, next)
   }
 
+  // 403 = บทบาทไม่มีสิทธิ์ ทั้งที่ UI ให้กด → สิทธิ์อาจถูกเปลี่ยนที่เซิร์ฟเวอร์ระหว่างใช้งาน (สัปดาห์ 4 ติดตามงาน A4)
+  // โหลดผู้ใช้ใหม่ก่อนส่ง error ต่อ: ปุ่ม/เมนูเปลี่ยนตามบทบาทปัจจุบันพร้อมกับที่ข้อความ "ไม่มีสิทธิ์" ขึ้น
+  // ไม่ส่งซ้ำ (403 ส่งกี่ทีก็เหมือนเดิม) · /api/me เองได้ 403 ก็ไม่โหลดซ้ำ (ไม่อย่างนั้นวนไม่จบ)
+  if (res.status === 403 && sentWith !== null && generation === sentIn && path !== ME_PATH) {
+    const forbidden = await toApiError(res)
+    await abortable(reloadUser(), options.signal).catch(() => {})
+    throw forbidden
+  }
+
   if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
@@ -150,12 +159,14 @@ export interface RefreshResult {
 interface AuthEvents {
   /** ได้ token ใหม่ · user มาด้วยเพราะบทบาทอาจถูกเปลี่ยนที่เซิร์ฟเวอร์ระหว่างนั้น */
   onRefreshed(result: RefreshResult): void
+  /** โหลดผู้ใช้ใหม่หลังได้ 403 (บทบาทอาจเปลี่ยน) · token เดิม */
+  onUserReloaded(user: User): void
   /** refresh ถูกปฏิเสธ = session หมดจริง ต้อง login ใหม่ */
   onExpired(): void
 }
 
 let tokens: Tokens | null = null
-let events: AuthEvents = { onRefreshed() {}, onExpired() {} }
+let events: AuthEvents = { onRefreshed() {}, onUserReloaded() {}, onExpired() {} }
 /** refresh ที่กำลังทำอยู่ · ทุก request ที่ได้ 401 ระหว่างนี้รอ promise ตัวเดียวกัน = ยิง /refresh ครั้งเดียว */
 let refreshing: Promise<string> | null = null
 /**
@@ -171,6 +182,7 @@ export function setTokens(next: Tokens | null) {
   tokens = next
   generation += 1
   refreshing = null
+  reloading = null
 }
 
 export function setAuthEvents(next: AuthEvents) {
@@ -206,6 +218,28 @@ function refreshAccessToken(): Promise<string> {
     if (refreshing === promise) refreshing = null
   })
   refreshing = promise
+  return promise
+}
+
+// ---------- โหลดผู้ใช้ใหม่หลัง 403 (สัปดาห์ 4 ติดตามงาน A4) ----------
+
+const ME_PATH = '/api/me'
+/** ทุก request ที่ได้ 403 พร้อมกัน (เช่น query หลายตัวของหน้าเดียว) รอตัวเดียวกัน = ยิง /api/me ครั้งเดียว */
+let reloading: Promise<void> | null = null
+
+function reloadUser(): Promise<void> {
+  if (reloading) return reloading
+  const startedIn = generation
+  const run = async () => {
+    // ผ่าน apiFetch: token หมดพอดีก็ refresh ให้ · ได้ 403 ก็ไม่วนกลับมา (ข้าม ME_PATH ข้างบน)
+    const { user } = await apiFetch<{ user: User }>(ME_PATH)
+    // logout / login ใหม่ระหว่างรอ → ผู้ใช้ที่ได้มาเป็นของ session เก่า ห้ามเอามาใช้
+    if (generation === startedIn) events.onUserReloaded(user)
+  }
+  const promise: Promise<void> = run().finally(() => {
+    if (reloading === promise) reloading = null
+  })
+  reloading = promise
   return promise
 }
 

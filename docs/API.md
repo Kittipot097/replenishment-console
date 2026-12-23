@@ -55,6 +55,7 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 - `mock.refreshTtlSec` = อายุของ refresh token (ค่าเริ่มต้น 1 วัน) · refresh แต่ละครั้งได้ใบใหม่ที่นับใหม่ จึงหมดเฉพาะเมื่อไม่ได้ใช้แอปนานเกินค่านี้ · ลองดู: `tokenTtlSec=5` + `refreshTtlSec=20` แล้วรอเกิน 20 วินาที
 - `mock.searchRace` = `"true"` ทำให้ `GET /api/proposals` ที่มี `search` **ยิ่งคำสั้นยิ่งตอบช้า** (`max(400, 1900 − ความยาว × 300)` ms) คำเก่าที่พิมพ์ก่อนจึงตอบกลับทีหลังคำใหม่เสมอ ใช้ฝึก race condition (มีสวิตช์ให้ในหน้า Race Lab)
 - `mock.forceError` = `"400" | "403" | "404" | "429" | "500" | "503" | "network"` บังคับให้ทุก endpoint ที่ต้อง login ตอบ error ชนิดนั้น**ทุกครั้ง** (`/api/auth/*` ไม่โดน จึงยัง login ได้) · `network` = ปิด connection โดยไม่ตอบ (fetch throw `TypeError`) · `429` ส่ง `Retry-After: 2` · ลบ key ออกเพื่อปิด (มีตัวเลือกให้ในแผง Error lab หน้า Proposals)
+- `mock.roleChanges` = JSON `{ "<ชื่อที่ใช้ login>": "<บทบาทตอนนี้>" }` เช่น `{"approver":"viewer"}` เปลี่ยนบทบาทที่เซิร์ฟเวอร์**ทันที** แม้ token ออกไปแล้ว (บทบาทไม่ได้อยู่ใน token: token เป็น `mock.<ชื่อที่ใช้ login>.<หมดอายุ>`) · จำลองแอดมินเปลี่ยนสิทธิ์ระหว่างที่ผู้ใช้เปิดหน้าอยู่ · คู่ที่ไม่ใช่บทบาทถูกข้าม · ลบ key ออกเพื่อกลับเป็นบทบาทเดิม
 
 ## Endpoints
 
@@ -64,7 +65,7 @@ GET /api/<resource>?page=1&pageSize=50&sort=createdAt:desc&search=...&<filter>=.
 | ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/api/auth/login`   | body `{ "username": "planner" }` → `{ accessToken, refreshToken, user: { id, name, role } }` (ชื่อผู้ใช้กำหนดบทบาท ไม่มีรหัสผ่าน เพราะเป็น mock)                                                       |
 | POST   | `/api/auth/refresh` | `{ refreshToken }` → `{ accessToken, refreshToken, user }` (ใบใหม่ทั้งคู่ · user มาด้วยเพราะบทบาทอาจเปลี่ยน) · refresh token ใช้ไม่ได้/หมดอายุ → 401 · ใบเก่ายังใช้ได้จนหมดอายุ (mock ไม่ได้ทำ reuse detection) |
-| GET    | `/api/me`           | ผู้ใช้ปัจจุบัน + permissions                                                                                                                                                                       |
+| GET    | `/api/me`           | ผู้ใช้ปัจจุบัน (บทบาทตอนนี้) + permissions · client เรียกเมื่อได้ 403 เพื่อให้หน้าจอตรงกับสิทธิ์ปัจจุบัน                                                                                                            |
 
 ### Proposals
 

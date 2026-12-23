@@ -337,6 +337,8 @@ export function ProposalTable({
               outlineColor: 'primary.main',
               outlineOffset: -2,
             },
+            ...TABLE_CELL_SX,
+            ...(density === 'compact' ? BODY_CELL_SX.compact : BODY_CELL_SX.comfortable),
           }}
         >
           <colgroup>
@@ -362,7 +364,7 @@ export function ProposalTable({
                       align={column.columnDef.meta?.align}
                       sortDirection={sorted}
                       padding={column.id === 'select' ? 'checkbox' : 'normal'}
-                      sx={cellSx(column, { header: true, lastPinnedId })}
+                      {...pinnedProps(column, lastPinnedId)}
                       data-col={column.id}
                       aria-describedby={column.getCanSort() ? undefined : hint}
                       onKeyDown={(e) => onHeaderKeyDown(e, column)}
@@ -458,7 +460,8 @@ interface ProposalRowProps {
  *   data มาจาก query → ระหว่างรอผลค้นหา (keepPreviousData) ยังเป็น reference เดิม แถวจึงไม่ render
  * - ไม่ส่ง table เป็น prop: useTable ของ v9 คืน object ใหม่ทุก render (memo จะไม่มีวันข้าม)
  *   เซลล์ได้ table ตัวจริง (ตัวเดิมตลอด) จาก cell.getContext() อยู่แล้ว · ใช้ FlexRender ที่ import ตรง ไม่ใช่ table.FlexRender
- * - density (ขนาดเซลล์) มาจาก context ของ <Table> ของ MUI → context เปลี่ยน แถวที่เป็น memo ก็ render ตาม
+ * - density (ขนาดเซลล์): CSS ของ <Table> (BODY_CELL_SX) · เปลี่ยน density แล้วแถวไม่ต้อง render ใหม่
+ *   (เดิม TableCell อ่าน size จาก context ของ <Table> → แถวทั้ง 50 render ตาม)
  */
 const ProposalRow = memo(function ProposalRow({ row, rowIndex, selected, selectable, lastPinnedId }: ProposalRowProps) {
   return (
@@ -470,18 +473,18 @@ const ProposalRow = memo(function ProposalRow({ row, rowIndex, selected, selecta
       aria-selected={selectable ? selected : undefined}
     >
       {row.getVisibleCells().map((cell) => (
-        <TableCell
+        // <td> ธรรมดา ไม่ใช่ TableCell ของ MUI: style อยู่ที่ <Table> ครั้งเดียว (BODY_CELL_SX) · ดูเหตุผลที่ BODY_CELL_SX
+        <td
           key={cell.id}
           // ตาม HTML-AAM <td> ใน table role="grid" เป็น gridcell เอง (Chrome ทำ) แต่ aria-query ที่ Testing Library ใช้
           // ยังแปลงเป็น cell · ใส่ตรงๆ ไม่ต้องพึ่งว่าเครื่องมือแต่ละตัวอ่าน HTML-AAM ครบไหม
           role="gridcell"
           data-col={cell.column.id}
-          align={cell.column.columnDef.meta?.align}
-          padding={cell.column.id === 'select' ? 'checkbox' : 'normal'}
-          sx={cellSx(cell.column, { header: false, lastPinnedId })}
+          data-align={cell.column.columnDef.meta?.align}
+          {...pinnedProps(cell.column, lastPinnedId)}
         >
           <FlexRender cell={cell} />
-        </TableCell>
+        </td>
       ))}
     </TableRow>
   )
@@ -494,31 +497,62 @@ const isPageSize = (n: number): n is ProposalSearch['pageSize'] => (PAGE_SIZES a
  *   - ความกว้างมาจาก <col> แล้ว เซลล์แค่ตัดข้อความที่ยาวเกิน (ไม่ให้เนื้อหาดันคอลัมน์)
  *   - ปักหมุด = position: sticky + left เท่ากับผลรวมความกว้างของคอลัมน์ที่ปักหมุดก่อนหน้า + พื้นหลังทึบ (ไม่งั้นเห็นคอลัมน์ที่เลื่อนผ่านข้างใต้)
  *   - z-index: หัวตารางที่ปักหมุด (3) > หัวตารางปกติ (2, stickyHeader ของ MUI) > เซลล์ที่ปักหมุด (1) > เซลล์ปกติ
+ *
+ * สัปดาห์ 4 ติดตามงาน (A4): กฎทั้งหมดอยู่ที่ <Table> ครั้งเดียว · เซลล์บอกแค่ว่าตัวเองปักหมุดไหม (data-*) + left (inline)
+ *   จำเป็นเพราะเซลล์ข้อมูลเป็น <td> ธรรมดา (ใส่ sx ไม่ได้) · ย้ายแค่ขั้นนี้อย่างเดียววัดแล้วไม่เร็วขึ้น (18.6 → 18.5ms)
+ *   selector ระดับตาราง (.css-x td[data-pinned]) เจาะจงกว่า class ของ TableCell → ทับ style ของ MUI ได้เหมือน sx เดิม
  */
-function cellSx(
-  column: ProposalColumn,
-  { header, lastPinnedId }: { header: boolean; lastPinnedId?: string },
-): SxProps<Theme> {
-  const pinned = column.getIsPinned() === 'start'
-  // sx แบบ array: MUI รวมให้ตามลำดับ และข้ามค่า false (เขียนเงื่อนไขได้โดยไม่ต้อง spread object)
-  return [
-    {
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-    },
-    pinned && {
-      position: 'sticky',
-      left: column.getStart('start'),
-      zIndex: header ? 3 : 1,
-      bgcolor: 'background.paper',
-      // แถวที่ hover / เลือกไว้ มีสีพื้นที่ tr · เซลล์ที่ปักหมุดมีพื้นทึบของตัวเองจึงต้องซ้อนสีเดียวกันลงไป
-      'tr:hover > &, tr.Mui-selected > &': {
-        backgroundImage: (t: Theme) => `linear-gradient(${t.palette.action.hover}, ${t.palette.action.hover})`,
-      },
-    },
-    pinned && column.id === lastPinnedId && { boxShadow: (t: Theme) => `inset -1px 0 0 ${t.palette.divider}` },
-  ]
+const TABLE_CELL_SX = {
+  '& th, & td': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '& [data-pinned]': { position: 'sticky', bgcolor: 'background.paper' },
+  '& th[data-pinned]': { zIndex: 3 },
+  '& td[data-pinned]': { zIndex: 1 },
+  // แถวที่ hover / เลือกไว้ มีสีพื้นที่ tr · เซลล์ที่ปักหมุดมีพื้นทึบของตัวเองจึงต้องซ้อนสีเดียวกันลงไป
+  '& tr:hover > [data-pinned], & tr.Mui-selected > [data-pinned]': {
+    backgroundImage: (t: Theme) => `linear-gradient(${t.palette.action.hover}, ${t.palette.action.hover})`,
+  },
+  '& [data-last-pinned]': { boxShadow: (t: Theme) => `inset -1px 0 0 ${t.palette.divider}` },
+} satisfies SxProps<Theme>
+
+/**
+ * style ของเซลล์ข้อมูล (สัปดาห์ 4 ติดตามงาน A4) · เลียนแบบ TableCell ของ MUI (body) จากค่าใน theme แบบเดียวกับที่ MUI คำนวณ
+ *   ทำไมไม่ใช้ TableCell: ตอนข้อมูลชุดใหม่มาถึง แต่ละเซลล์ = TableCell + Styled(td) + Insertion ของ emotion
+ *   50 แถว × 13 เซลล์ ≈ 2,000 component ที่ทำแค่ใส่ class · วัดแล้ว commit 19.2 → 14.3ms (−25%) · component −32%
+ *   หัวตารางยังเป็น TableCell (13 ช่อง · ต้องใช้ sortDirection → aria-sort และ stickyHeader)
+ * ราคา: ถ้าแก้ MuiTableCell ใน theme ต้องแก้ที่นี่ด้วย (ตอนนี้ theme แก้แค่ head) · ตรวจหน้าตาด้วยการเทียบภาพก่อน/หลัง
+ * ค่าจาก TableCell.js ของ MUI: root + variant body + size small/medium + padding checkbox + align right
+ */
+function bodyCellSx(compact: boolean): SxProps<Theme> {
+  return {
+    '& tbody td': (t: Theme) => ({
+      ...t.typography.body2,
+      display: 'table-cell',
+      verticalAlign: 'inherit',
+      borderBottom: `1px solid ${
+        t.palette.mode === 'light'
+          ? t.lighten(t.alpha(t.palette.divider, 1), 0.88)
+          : t.darken(t.alpha(t.palette.divider, 1), 0.68)
+      }`,
+      textAlign: 'left',
+      padding: compact ? '6px 16px' : '16px',
+      color: t.palette.text.primary,
+    }),
+    // ช่องเลือก = padding="checkbox" · ขนาด small ของ MUI ตัด padding ของ checkbox ด้วย (& > *)
+    '& tbody td[data-col="select"]': compact
+      ? { width: 24, padding: '0 12px 0 16px', '& > *': { padding: 0 } }
+      : { width: 48, padding: '0 0 0 4px' },
+    '& tbody td[data-align="right"]': { textAlign: 'right', flexDirection: 'row-reverse' },
+  }
+}
+const BODY_CELL_SX = { compact: bodyCellSx(true), comfortable: bodyCellSx(false) }
+
+function pinnedProps(column: ProposalColumn, lastPinnedId: string | undefined) {
+  if (column.getIsPinned() !== 'start') return {}
+  return {
+    'data-pinned': true,
+    'data-last-pinned': column.id === lastPinnedId || undefined,
+    style: { left: column.getStart('start') },
+  }
 }
 
 /**
