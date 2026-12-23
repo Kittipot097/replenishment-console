@@ -1,5 +1,5 @@
 import { http } from 'msw'
-import { issueTokens, isRole, permissionsOf, USERS, verifyToken } from '../auth'
+import { currentUser, issueTokens, isRole, permissionsOf, verifyToken } from '../auth'
 import { apiError, ok, readJson, route } from '../http'
 
 export const authHandlers = [
@@ -14,7 +14,7 @@ export const authHandlers = [
           fields: { username: 'ใช้ viewer, planner หรือ approver' },
         })
       }
-      return ok({ ...issueTokens(username), user: USERS[username] })
+      return ok({ ...issueTokens(username), user: currentUser(username) })
     }),
   ),
 
@@ -24,7 +24,8 @@ export const authHandlers = [
       const body = await readJson<{ refreshToken?: string }>(request)
       const check = verifyToken(body?.refreshToken, 'refresh')
       if (!check.ok) return apiError(401, 'UNAUTHENTICATED', 'refresh token ใช้ไม่ได้ กรุณาเข้าสู่ระบบใหม่')
-      return ok({ ...issueTokens(check.user.role), user: check.user })
+      // ใบใหม่ของบัญชีเดิม (ไม่ใช่ของบทบาทปัจจุบัน) · ไม่อย่างนั้นยกเลิก mock.roleChanges แล้วบทบาทไม่กลับ
+      return ok({ ...issueTokens(check.account), user: check.user })
     }),
   ),
 

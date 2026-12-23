@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decideProposal } from '../../api/proposals'
 import { proposalKeys } from '../../api/queryKeys'
 import type { OrderProposal, Paginated } from '../../domain/types'
+import { setMockConfig } from '../../mocks/config'
 import { server } from '../../mocks/node'
 import { cellText, createGate, loginAs, logout, renderRoute, rowOf as rowIn } from '../../test/utils'
 
@@ -93,6 +94,30 @@ describe('สิทธิ์', () => {
     await table()
     expect(screen.queryByRole('columnheader', { name: 'การดำเนินการ' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^อนุมัติ PRP-/ })).not.toBeInTheDocument()
+  })
+
+  // สัปดาห์ 4 ติดตามงาน A4: สิทธิ์ถูกเปลี่ยนที่เซิร์ฟเวอร์ระหว่างที่หน้ายังเปิดอยู่ (token เดิมยังใช้ได้)
+  it('approver ถูกลดเป็น viewer ระหว่างใช้งาน → กดอนุมัติแล้วบอกว่าไม่มีสิทธิ์ ไม่มีปุ่มลองใหม่ · ปุ่มอนุมัติทั้งคอลัมน์หายไปเอง', async () => {
+    const user = userEvent.setup()
+    await renderRoute('/proposals')
+    await table()
+    const [id] = pendingIds(1)
+    setMockConfig({ latency: '0', errorRate: 0, roleChanges: { approver: 'viewer' } })
+    try {
+      await user.click(approveButton(id)!)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(`อนุมัติ ${id} ไม่สำเร็จ`)
+      // ข้อความจากเซิร์ฟเวอร์ (describeError ของ 403 ส่ง message ต่อ) · บอกบทบาทปัจจุบัน ผู้ใช้จึงรู้ว่าสิทธิ์เปลี่ยน
+      expect(alert).toHaveTextContent('บทบาท viewer ไม่มีสิทธิ์ proposal:approve')
+      expect(within(alert).queryByRole('button', { name: 'ลองใหม่' })).not.toBeInTheDocument()
+      // ไม่ต้อง reload หน้า: หน้าจอตรงกับสิทธิ์ปัจจุบัน ผู้ใช้จึงไม่กดปุ่มที่รู้อยู่แล้วว่าจะได้ 403 ซ้ำอีก
+      expect(screen.queryByRole('columnheader', { name: 'การดำเนินการ' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^อนุมัติ PRP-/ })).not.toBeInTheDocument()
+      await waitFor(() => expect(statusOf(id)).toBe('รออนุมัติ'))
+    } finally {
+      setMockConfig({ latency: '0', errorRate: 0 })
+    }
   })
 })
 

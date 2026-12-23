@@ -39,12 +39,16 @@ export function setSession(next: NewSession | null, ended: SessionEnd = null) {
 
 const sameUser = (a: User | null, b: User) => a !== null && a.id === b.id && a.name === b.name && a.role === b.role
 
+// บทบาทอาจถูกเปลี่ยนที่เซิร์ฟเวอร์ระหว่างนั้น → ใช้ user ที่ได้มาใหม่ (ปุ่มที่กดได้เปลี่ยนตาม)
+// ค่าเดิมทุกอย่าง → ไม่ set: object ใหม่ทำให้ทุกคนที่อ่าน user ทั้งก้อน render ใหม่ทุกครั้งที่ token ต่ออายุ (ทุก 15 นาที)
+function updateUser(user: User) {
+  if (!sameUser(sessionStore.getState().user, user)) sessionStore.setState({ user })
+}
+
 setAuthEvents({
-  // บทบาทอาจถูกเปลี่ยนที่เซิร์ฟเวอร์ระหว่างนั้น → ใช้ user ที่ได้มาใหม่ (ปุ่มที่กดได้เปลี่ยนตาม)
-  // ค่าเดิมทุกอย่าง → ไม่ set: object ใหม่ทำให้ทุกคนที่อ่าน user ทั้งก้อน render ใหม่ทุกครั้งที่ token ต่ออายุ (ทุก 15 นาที)
-  onRefreshed: ({ user }) => {
-    if (!sameUser(sessionStore.getState().user, user)) sessionStore.setState({ user })
-  },
+  onRefreshed: ({ user }) => updateUser(user),
+  // ได้ 403 แล้วโหลดผู้ใช้ใหม่ (สัปดาห์ 4 ติดตามงาน A4) · token เดิม
+  onUserReloaded: updateUser,
   // refresh ไม่ผ่าน → logout · route guard พาไปหน้า login เอง (__root.tsx invalidate เมื่อ user เปลี่ยน)
   onExpired: () => setSession(null, 'expired'),
 })

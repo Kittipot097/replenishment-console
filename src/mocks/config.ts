@@ -6,6 +6,9 @@
 //   localStorage.setItem('mock.refreshTtlSec', '60')
 //   localStorage.setItem('mock.searchRace', 'true')
 //   localStorage.setItem('mock.forceError', '503')   ← ลบออกด้วย removeItem เพื่อปิด
+//   localStorage.setItem('mock.roleChanges', '{"approver":"viewer"}')   ← เปลี่ยนบทบาทที่เซิร์ฟเวอร์ระหว่างใช้งาน
+
+import type { Role } from '../domain/types'
 
 export type LatencyMode = '0' | 'random' | 'slow'
 
@@ -32,6 +35,11 @@ export interface MockConfig {
    * ไม่มีผลกับ /api/auth/* จึงยัง login ได้ตามปกติ
    */
   forceError: ForcedError | null
+  /**
+   * เปลี่ยนบทบาทของบัญชีที่เซิร์ฟเวอร์ (สัปดาห์ 4 ติดตามงาน A4) · key = ชื่อที่ใช้ login · value = บทบาทตอนนี้
+   * มีผลทันทีกับ token ที่ออกไปแล้ว (เหมือนแอดมินเปลี่ยนสิทธิ์ระหว่างที่ผู้ใช้ยังเปิดหน้าอยู่) · {} = ไม่เปลี่ยน
+   */
+  roleChanges: Partial<Record<Role, Role>>
 }
 
 export const DEFAULT_CONFIG: MockConfig = {
@@ -41,6 +49,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   refreshTtlSec: 24 * 60 * 60,
   searchRace: false,
   forceError: null,
+  roleChanges: {},
 }
 
 /** ใช้ใน test (Node ไม่มี localStorage จริง) */
@@ -69,6 +78,28 @@ export function getMockConfig(): MockConfig {
     refreshTtlSec: Number.isFinite(refreshTtl) && refreshTtl > 0 ? refreshTtl : DEFAULT_CONFIG.refreshTtlSec,
     searchRace: read('mock.searchRace') === 'true',
     forceError: FORCED_ERRORS.find((e) => e === read('mock.forceError')) ?? null,
+    roleChanges: parseRoleChanges(read('mock.roleChanges')),
     ...override,
   }
+}
+
+const ROLES: readonly Role[] = ['viewer', 'planner', 'approver']
+const asRole = (v: unknown) => ROLES.find((r) => r === v)
+
+/** JSON ที่พิมพ์เองใน Console ผิดได้ → ข้ามคู่ที่ไม่ใช่บทบาท ไม่ throw (mock ต้องไม่ทำให้แอปพัง) */
+function parseRoleChanges(raw: string | null): Partial<Record<Role, Role>> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw ?? '{}')
+  } catch {
+    return {}
+  }
+  if (typeof parsed !== 'object' || parsed === null) return {}
+  const changes: Partial<Record<Role, Role>> = {}
+  for (const [account, role] of Object.entries(parsed)) {
+    const from = asRole(account)
+    const to = asRole(role)
+    if (from && to) changes[from] = to
+  }
+  return changes
 }
