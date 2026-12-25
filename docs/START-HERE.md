@@ -87,6 +87,7 @@ localStorage.setItem('mock.latency', 'slow') // '0' | 'random' (200–1500ms · 
 localStorage.setItem('mock.errorRate', '0.5') // สุ่มได้ 500 / 503 / 429 (มี Retry-After)
 localStorage.setItem('mock.forceError', '500') // บังคับ error ทุกครั้ง · removeItem เพื่อปิด
 localStorage.setItem('mock.tokenTtlSec', '20') // token หมดอายุเร็ว ใช้ดู refresh
+localStorage.setItem('mock.roleChanges', '{"approver":"viewer"}') // เปลี่ยนบทบาทที่เซิร์ฟเวอร์ระหว่างใช้งาน (ดู 403 → โหลดผู้ใช้ใหม่)
 ```
 
 กฎของ mock ที่ควรรู้
@@ -94,7 +95,7 @@ localStorage.setItem('mock.tokenTtlSec', '20') // token หมดอายุเ
 - login ด้วย `viewer`, `planner` หรือ `approver` ไม่มีรหัสผ่าน · token อยู่ใน memory reload แล้วต้อง login ใหม่
 - `bulk-approve`: id ที่ลงท้ายด้วย `7` ล้มด้วย `LOCKED` เสมอ (ไว้ดูผลแบบสำเร็จบางส่วน)
 - approve ซ้ำ → 409 `INVALID_TRANSITION` · ส่ง `version` เก่า → 409 `VERSION_CONFLICT`
-- token รูปแบบ `mock.<role>.<expiresAtMs>` อ่านได้ในแท็บ Network (ของจริงห้ามทำแบบนี้)
+- token รูปแบบ `mock.<ชื่อที่ใช้ login>.<หมดอายุ>` อ่านได้ในแท็บ Network (ของจริงห้ามทำแบบนี้) · บทบาทไม่อยู่ใน token แต่อยู่ที่เซิร์ฟเวอร์ จึงเปลี่ยนได้ด้วย `mock.roleChanges`
 
 ## 6. ยังเป็นงานของคุณ
 
@@ -105,6 +106,6 @@ localStorage.setItem('mock.tokenTtlSec', '20') // token หมดอายุเ
 | แล็บ debugging (เกณฑ์ผ่านสัปดาห์ 4)                | เป็นการฝึกหา bug เอง                             | [debugging/README.md](debugging/README.md)                                                                |
 | ตอบคำถามทบทวนสัปดาห์ 1, 3 และ INTERVIEW ออกเสียง | เป็นการฝึก                                       | [week1-review](notes/week1-review.md) · [week3-review](notes/week3-review.md) · [INTERVIEW](INTERVIEW.md) |
 | ช่อง "⬜ (ของคุณ)" ใน LESSONS                   | เขียนด้วยคำพูดของตัวเองหลังทำแบบฝึก                  | [LESSONS.md](LESSONS.md)                                                                                  |
-| รีวิวแล้ว merge PR ของแต่ละวันเข้า main             | กติกาของ repo: รีวิวเองก่อน merge · เครื่องนี้ไม่มี `gh` | badge CI บน README แสดงสถานะของ main ซึ่งยังแดงจนกว่าจะ merge (LESSONS 2026-12-23)                            |
+| รีวิวแล้ว merge PR ของแต่ละวันเข้า main             | กติกาของ repo: รีวิวเองก่อน merge · เครื่องนี้ไม่มี `gh` | badge CI บน README แสดงสถานะของ main · หลัง merge ต้องดูว่ายังเขียว (LESSONS 2026-12-23)                        |
 | เปิด preview deploy (Netlify)                  | ต้องสร้างบัญชีและ token ของคุณเอง                   | README หัวข้อ CI/CD                                                                                         |
 | อนุมัติ pnpm skills / build script หรือไม่         | เป็นการตัดสินใจเรื่องความปลอดภัยของ repo             | ข้อ 4                                                                                                      |

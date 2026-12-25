@@ -42,16 +42,17 @@ pnpm storybook    # component กลางทุกสถานะ
 
 ## เอกสาร
 
-| ไฟล์                                      | เนื้อหา                                                             |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| [docs/START-HERE.md](docs/START-HERE.md) | **อ่านก่อน:** วิธีรัน, ของที่มีแล้ว, สิ่งที่เปลี่ยนในปี 2026, งานสัปดาห์ 1 วัน 1     |
-| [docs/PLAN.md](docs/PLAN.md)             | แผน 4 สัปดาห์ แบ่งงานรายวัน พร้อมเกณฑ์ว่าผ่านเมื่อไร                        |
-| [docs/DOMAIN.md](docs/DOMAIN.md)         | ข้อมูลและกฎธุรกิจของงานเติมสต๊อก ใช้สร้าง mock data                       |
-| [docs/API.md](docs/API.md)               | สัญญา API ปลอม (MSW) ที่ฝั่ง frontend เรียก                             |
-| [docs/INTERVIEW.md](docs/INTERVIEW.md)   | คลังคำถามเทคนิค 26 ข้อ พร้อมคำตอบตัวอย่าง (ซ่อนไว้ ตอบเองก่อน)             |
-| [docs/LESSONS.md](docs/LESSONS.md)       | บันทึกปัญหาที่เจอและวิธีแก้ เขียนทุกวัน                                      |
-| [docs/notes/](docs/notes/)               | บันทึกทบทวนรายวัน: โค้ดทำอะไร ผลการทดลอง และคำถามทบทวนตัวเอง           |
-| [docs/debugging/](docs/debugging/)       | แล็บ debugging: bug 3 ตัวเป็น patch ให้ใส่แล้วหาเองจากอาการ (เฉลยซ่อนไว้) |
+| ไฟล์                                        | เนื้อหา                                                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| [docs/START-HERE.md](docs/START-HERE.md)   | **อ่านก่อน:** วิธีรัน, ของที่มีแล้ว, สิ่งที่เปลี่ยนในปี 2026, งานสัปดาห์ 1 วัน 1                                      |
+| [docs/STUDY-GUIDE.md](docs/STUDY-GUIDE.md) | **ทบทวนไฟล์เดียวจบ:** ทำอะไรไปบ้าง แต่ละส่วนทำงานอย่างไร ตัวเลข คำตอบสั้น 26 ข้อ และการจับคู่กับ job description |
+| [docs/PLAN.md](docs/PLAN.md)               | แผน 4 สัปดาห์ แบ่งงานรายวัน พร้อมเกณฑ์ว่าผ่านเมื่อไร                                                         |
+| [docs/DOMAIN.md](docs/DOMAIN.md)           | ข้อมูลและกฎธุรกิจของงานเติมสต๊อก ใช้สร้าง mock data                                                        |
+| [docs/API.md](docs/API.md)                 | สัญญา API ปลอม (MSW) ที่ฝั่ง frontend เรียก                                                              |
+| [docs/INTERVIEW.md](docs/INTERVIEW.md)     | คลังคำถามเทคนิค 26 ข้อ พร้อมคำตอบตัวอย่าง (ซ่อนไว้ ตอบเองก่อน)                                              |
+| [docs/LESSONS.md](docs/LESSONS.md)         | บันทึกปัญหาที่เจอและวิธีแก้ เขียนทุกวัน                                                                       |
+| [docs/notes/](docs/notes/)                 | บันทึกทบทวนรายวัน: โค้ดทำอะไร ผลการทดลอง และคำถามทบทวนตัวเอง                                            |
+| [docs/debugging/](docs/debugging/)         | แล็บ debugging: bug 3 ตัวเป็น patch ให้ใส่แล้วหาเองจากอาการ (เฉลยซ่อนไว้)                                  |
 
 ## ความคืบหน้า
 
@@ -117,11 +118,11 @@ flowchart TD
 
 ### test แต่ละชั้นพิสูจน์อะไร
 
-| ชั้น                 | เครื่องมือ                                      | จำนวน (สัปดาห์ 4 วัน 6) | ใช้กับ                                                                     |
-| ------------------ | -------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
-| unit + integration | Vitest + Testing Library + MSW (Node, jsdom) | 458 test · 45 ไฟล์    | กฎธุรกิจ, schema, retry · ทั้งหน้าผ่าน router + Query จริง คุมแค่เซิร์ฟเวอร์         |
-| story              | Storybook portable stories ใน Vitest         | (รวมในข้างบน)         | ทุก story render ได้ + axe (ไม่รวมสี)                                        |
-| E2E                | Playwright + production build + MSW ใน SW    | 17 test · 4 ไฟล์      | flow ละบทบาท · axe รวมสีทุกหน้าและทุก story · ภาพ dashboard · focus ring จริง |
+| ชั้น                 | เครื่องมือ                                      | จำนวน (2026-12-25) | ใช้กับ                                                                     |
+| ------------------ | -------------------------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| unit + integration | Vitest + Testing Library + MSW (Node, jsdom) | 467 test · 46 ไฟล์  | กฎธุรกิจ, schema, retry · ทั้งหน้าผ่าน router + Query จริง คุมแค่เซิร์ฟเวอร์         |
+| story              | Storybook portable stories ใน Vitest         | (รวมในข้างบน)       | ทุก story render ได้ + axe (ไม่รวมสี)                                        |
+| E2E                | Playwright + production build + MSW ใน SW    | 17 test · 4 ไฟล์    | flow ละบทบาท · axe รวมสีทุกหน้าและทุก story · ภาพ dashboard · focus ring จริง |
 
 ## Performance
 
